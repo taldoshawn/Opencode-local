@@ -1,0 +1,53 @@
+name: Engine memory probe
+
+on:
+  workflow_dispatch:
+    inputs:
+      variants:
+        description: Comma-separated variant names (empty = all)
+        required: false
+        default: default,force128
+      repeat:
+        description: Repetitions per variant (1-10)
+        required: false
+        default: "3"
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch pinned engine and Bun
+        run: |
+          engine_url="$(jq -r .engine.url standalone/SOURCES.lock.json)"
+          engine_commit="$(jq -r .engine.commit standalone/SOURCES.lock.json)"
+          git init work/engine
+          git -C work/engine fetch --depth 1 "$engine_url" "$engine_commit"
+          git -C work/engine checkout --detach FETCH_HEAD
+          bun_version="$(jq -r .bun.version standalone/SOURCES.lock.json)"
+          bun_sha="$(jq -r .bun.hostZipSHA256 standalone/SOURCES.lock.json)"
+          mkdir -p work
+          curl --fail --location --retry 2 "https://github.com/oven-sh/bun/releases/download/bun-v${bun_version}/bun-linux-x64.zip" -o work/bun-host.zip
+          (cd work && sha256sum -c <<< "$bun_sha  bun-host.zip" && unzip -oq bun-host.zip)
+      - name: Build host engine and PTY
+        run: |
+          export PATH="$PWD/work/bun-linux-x64:$PATH"
+          export OPENCODE_SOURCE="$PWD/work/engine"
+          export ANDROID_BUN="$(command -v bun)"
+          export ANDROID_ABI=x86_64
+          native_dir="$PWD/app/src/main/jniLibs/$ANDROID_ABI"
+          mkdir -p "$native_dir"
+          bash standalone/scripts/build-engine.sh
+          cc -shared -fPIC -O2 -Wall -Wextra -Werror standalone/native/pty.c -o "$native_dir/libocpty.so"
+      - name: Measure engine PSS across JSC memory hints
+        env:
+          VARIANTS: ${{ inputs.variants }}
+          REPEAT: ${{ inputs.repeat }}
+        run: |
+          args=(--native-dir "$PWD/app/src/main/jniLibs/x86_64" --repeat "${REPEAT:-1}")
+          if [ -n "$VARIANTS" ]; then args+=(--variants "$VARIANTS"); fi
+          python3 standalone/tests/engine-memory.py "${args[@]}"

@@ -238,17 +238,22 @@ private class BackgroundActivityAnchorNode(var anchor: BackgroundWorkAnchor) : M
 object BackgroundWorkSummary {
     /** “1 subagent · 2 shells”, as the capsule reads. */
     fun summary(agents: List<OpenCodeSession>, shells: List<OpenCodeShell>, scripts: List<BackgroundScript> = emptyList()): String =
-        summary(agents.size, shells.size, scripts.size)
+        summary(agents.size, shells.size, scripts.size, scripts.any { it.isObservation })
 
-    fun summary(agents: Int, shells: Int, scripts: Int = 0): String {
+    fun summary(agents: Int, shells: Int, scripts: Int = 0, includesObservations: Boolean = false): String {
         val parts = listOfNotNull(
             if (agents > 0) localizedPlural(R.plurals.session_background_work_subagent_count, agents, agents) else null,
-            if (scripts > 0) localizedPlural(R.plurals.session_background_work_script_count, scripts, scripts) else null,
+            if (scripts > 0) localizedPlural(scriptCountResource(includesObservations), scripts, scripts) else null,
             if (shells > 0) localizedPlural(R.plurals.session_background_work_shell_count, shells, shells) else null,
         )
         return parts.reduceOrNull { a, b -> localized(R.string.session_background_work_summary, a, b) } ?: ""
     }
 }
+
+@PluralsRes
+private fun scriptCountResource(includesObservations: Boolean) = if (includesObservations) {
+    R.plurals.session_background_work_task_count
+} else R.plurals.session_background_work_script_count
 
 internal const val PILL_GLYPH_GAP = 5f
 
@@ -263,11 +268,12 @@ internal val countsStyle: TextStyle
  * [backgroundActivityAnchor] on this.
  */
 @Composable
-fun BackgroundWorkCapsuleSpace(agents: Int, shells: Int, modifier: Modifier = Modifier, scripts: Int = 0) {
+fun BackgroundWorkCapsuleSpace(agents: Int, shells: Int, modifier: Modifier = Modifier, scripts: Int = 0, includesObservations: Boolean = false) {
     BackgroundWorkCapsuleLabel(
         agents = agents,
         shells = shells,
         scripts = scripts,
+        includesObservations = includesObservations,
         modifier = modifier.padding(vertical = BackgroundWorkMotion.capsuleInset.dp).alpha(0f).clearAndSetSemantics { },
         sizingOnly = true,
     ) { Box(Modifier.width(18.dp)) }
@@ -284,14 +290,15 @@ fun BackgroundWorkCapsuleLabel(
     shells: Int,
     modifier: Modifier = Modifier,
     scripts: Int = 0,
+    includesObservations: Boolean = false,
     sizingOnly: Boolean = false,
     leading: @Composable () -> Unit,
 ) {
     CapsuleLabel(modifier, glyphWidth(agents, shells), leading) {
         if (sizingOnly) {
-            Text(BackgroundWorkSummary.summary(agents, shells, scripts), style = countsStyle, maxLines = 1, softWrap = false)
+            Text(BackgroundWorkSummary.summary(agents, shells, scripts, includesObservations), style = countsStyle, maxLines = 1, softWrap = false)
         } else {
-            BackgroundWorkCounts(agents, shells, Modifier.offset(y = BackgroundWorkTunables.countNudge.dp), scripts)
+            BackgroundWorkCounts(agents, shells, Modifier.offset(y = BackgroundWorkTunables.countNudge.dp), scripts, includesObservations)
         }
     }
 }
@@ -322,7 +329,7 @@ fun glyphWidth(agents: Int, shells: Int): Float = if (agents > 0 && shells > 0) 
  * while it fades and blurs, and the rest slides over. Under Reduce Motion the words cross-fade.
  */
 @Composable
-fun BackgroundWorkCounts(agents: Int, shells: Int, modifier: Modifier = Modifier, scripts: Int = 0) {
+fun BackgroundWorkCounts(agents: Int, shells: Int, modifier: Modifier = Modifier, scripts: Int = 0, includesObservations: Boolean = false) {
     val reduceMotion = rememberReduceMotion()
     // What a group last counted, shown while it closes.
     var lastAgents by remember { mutableIntStateOf(max(1, agents)) }
@@ -332,7 +339,7 @@ fun BackgroundWorkCounts(agents: Int, shells: Int, modifier: Modifier = Modifier
     if (shells > 0 && shells != lastShells) lastShells = shells
     if (scripts > 0 && scripts != lastScripts) lastScripts = scripts
     if (reduceMotion) {
-        Crossfade(BackgroundWorkSummary.summary(agents, shells, scripts), modifier, animationSpec = BackgroundWorkMotion.fade(), label = "BackgroundWorkCounts") {
+        Crossfade(BackgroundWorkSummary.summary(agents, shells, scripts, includesObservations), modifier, animationSpec = BackgroundWorkMotion.fade(), label = "BackgroundWorkCounts") {
             Text(it, style = countsStyle, maxLines = 1, softWrap = false)
         }
         return
@@ -341,7 +348,7 @@ fun BackgroundWorkCounts(agents: Int, shells: Int, modifier: Modifier = Modifier
         Opening(agents > 0) { CountGroup(if (agents > 0) agents else lastAgents, R.plurals.session_background_work_subagent_count) }
         // Desktop's order: subagents · scripts · shells.
         Opening(agents > 0 && scripts > 0) { Text(" · ", style = countsStyle, maxLines = 1, softWrap = false) }
-        Opening(scripts > 0) { CountGroup(if (scripts > 0) scripts else lastScripts, R.plurals.session_background_work_script_count) }
+        Opening(scripts > 0) { CountGroup(if (scripts > 0) scripts else lastScripts, scriptCountResource(includesObservations)) }
         Opening((agents > 0 || scripts > 0) && shells > 0) { Text(" · ", style = countsStyle, maxLines = 1, softWrap = false) }
         Opening(shells > 0) { CountGroup(if (shells > 0) shells else lastShells, R.plurals.session_background_work_shell_count) }
     }
@@ -510,7 +517,8 @@ fun BackgroundWorkPresentation(
         capsuleTag = "background-activity",
         panelTag = "background-work-panel",
         capsule = { work ->
-            BackgroundWorkCapsuleLabel(work.agents.size, work.shells.size, Modifier.clearAndSetSemantics { }, scripts = work.scripts.size) {
+            BackgroundWorkCapsuleLabel(work.agents.size, work.shells.size, Modifier.clearAndSetSemantics { }, scripts = work.scripts.size,
+                includesObservations = work.scripts.any { it.isObservation }) {
                 BackgroundWorkGlyph(work.agents, work.shells, waitingSessionIDs, probe, isPaused = isPaused, scripts = work.scripts)
             }
         },
@@ -1316,10 +1324,10 @@ fun BackgroundWorkPanel(
         }
         for (script in scripts) {
             key("script", script.id) {
-                val stopLabel = stringResource(R.string.session_background_work_stop_script_label)
+                val stopLabel = stringResource(if (script.isObservation) R.string.session_background_work_stop_observation_label else R.string.session_background_work_stop_script_label)
                 BackgroundWorkRow(
                     title = script.label,
-                    isCommand = true,
+                    isCommand = !script.isObservation,
                     startedAt = script.startedAt,
                     isLive = isLive,
                     accessibilityHint = stopLabel,
@@ -1331,7 +1339,7 @@ fun BackgroundWorkPanel(
                         .testTag("background-script-${script.id}")
                         .then(if (script.id == firstID) Modifier.accessibilityFocusRequest(focusRequest) else Modifier),
                 ) {
-                    RowGlyph(SFSymbol.ChevronLeftForwardslashChevronRight)
+                    RowGlyph(if (script.isObservation) SFSymbol.Clock else SFSymbol.ChevronLeftForwardslashChevronRight)
                 }
             }
         }

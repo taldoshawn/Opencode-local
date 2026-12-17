@@ -10,6 +10,7 @@
 <string name="local_apklint_done">Concluído</string>
 <string name="local_apklint_denied">Envio recusado</string>
 <string name="local_apklint_interrupted">Interrompido; solicite uma nova tarefa para tentar novamente</string>
+<string name="local_task_interrupted">Interrompido ao reiniciar o app</string>
 <string name="local_apklint_failed">Falha; arquivos originais preservados</string>
 <string name="local_apklint_consent">Enviar %1$s (%2$d bytes) aos servidores do Toolvito? SHA-256: %3$s. Confirme que você possui ou pode analisar este APK. Consulte https://toolvito.com/terms-of-use/</string>
 <string name="local_apklint_allow">Autorizar este envio</string>

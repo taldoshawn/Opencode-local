@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="session_context_no_report">No token count</string>
+    <string name="session_context_reported_tokens">%1$s reported tokens</string>
+    <string name="session_context_estimate_percent">≈%1$d%%</string>
+    <string name="session_context_usage_detail">%1$s in the last reading. Estimated occupancy, %2$s.</string>
     <!-- Agent activity glyph -->
     <string name="session_activity_running_description">Running</string>
     <!-- Background work panel -->
@@ -221,11 +225,17 @@
         <item quantity="one">%1$d script</item>
         <item quantity="other">%1$d scripts</item>
     </plurals>
+    <plurals name="session_background_work_task_count">
+        <item quantity="one">%1$d task</item>
+        <item quantity="other">%1$d tasks</item>
+    </plurals>
     <string name="session_background_work_summary">%1$s · %2$s</string>
     <string name="session_background_work_elapsed_seconds">%1$ds</string>
     <string name="session_background_work_elapsed_minutes">%1$dm %2$ss</string>
     <string name="session_background_work_elapsed_hours">%1$dh %2$sm</string>
     <string name="session_background_work_stop_script_label">Stop script</string>
+    <string name="session_background_work_stop_observation_label">Stop monitoring</string>
+    <string name="session_background_work_stop_observation_failed">Couldn’t stop monitoring</string>
     <string name="session_background_work_stop_subagent_label">Stop subagent</string>
     <string name="session_background_work_stop_shell_label">Stop shell</string>
     <string name="session_background_work_stop_script_failed">Couldn’t stop script</string>
@@ -334,4 +344,5 @@
     <string name="session_media_loading_earlier">Loading…</string>
     <string name="session_media_earlier_failed">Couldn’t load earlier messages. Check your connection and try again.</string>
     <string name="session_media_earlier_nothing_new">Nothing new here in the messages just loaded. Earlier ones may have more.</string>
+    <string name="session_screen_vision">Screen vision</string>
 </resources>

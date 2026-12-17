@@ -66,6 +66,7 @@ internal fun SessionFeature.State.modelPickerState(
     recents: List<String> = recentModelIDs.value,
     variants: Map<String, String> = modelVariants.value,
     displayNames: Map<String, ModelDisplayNames> = modelDisplayNamesByServer.value,
+    effort: ai.opencode.server.model.HarnessEffort? = null,
 ): ModelPickerState = ModelPickerState(
     models = models,
     currentModel = currentModel,
@@ -78,6 +79,7 @@ internal fun SessionFeature.State.modelPickerState(
     modelVisibility = modelVisibility,
     showsAllModels = showsAllModels,
     modelDisplayNames = displayNames[server.persistenceID] ?: ModelDisplayNames(),
+    harnessEffort = effort,
 )
 
 /** The `SessionFeature` action a picker event stands for; null when none does. */
@@ -123,8 +125,13 @@ internal fun rememberModelPickerState(store: StoreOf<SessionFeature.State, Sessi
     val visibility by remember(store) { store.state.modelVisibilityByServer.flow }.collectAsState(store.state.modelVisibilityByServer.value)
     val hideModels by remember(store) { store.state.hideModelsExperiment.flow }.collectAsState(store.state.hideModelsExperiment.value)
     val displayNames by remember(store) { store.state.modelDisplayNamesByServer.flow }.collectAsState(store.state.modelDisplayNamesByServer.value)
-    return remember(inputs, favorites, recents, variants, visibility, hideModels, displayNames) {
-        store.state.modelPickerState(favorites, recents, variants, displayNames)
+    val local = SessionTools.local?.takeIf { it.accepts(store.state.server) }
+    val defaultEffort = local?.harnessEffort?.collectAsState()?.value
+    val sessionEfforts = local?.sessionEfforts?.collectAsState()?.value
+    val sessionID by store.observe { it.session?.id }
+    val effort = sessionID?.let { sessionEfforts?.get(it) } ?: defaultEffort
+    return remember(inputs, favorites, recents, variants, visibility, hideModels, displayNames, effort) {
+        store.state.modelPickerState(favorites, recents, variants, displayNames, effort)
     }
 }
 

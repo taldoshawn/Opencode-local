@@ -18,4 +18,10 @@
 <string name="local_config_files">Explorar arquivos existentes de configuração, MCP e skills</string>
 <string name="local_file_missing">Este arquivo ainda não existe. Salvar cria o arquivo.</string>
 <string name="local_restore_confirm">Descartar o rascunho e carregar a versão escolhida?</string>
+<string name="local_agents_mode">Modo do agente</string>
+<string name="local_agents_mode_primary">Principal</string>
+<string name="local_agents_mode_subagent">Subagente</string>
+<string name="local_agents_mode_all">Principal e subagente</string>
+<string name="local_engine_diagnostics">Diagnóstico do motor</string>
+<string name="local_engine_diagnostics_empty">Nenhum diagnóstico do motor registrado</string>
 </resources>

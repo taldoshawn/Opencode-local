@@ -187,3 +187,5 @@ call `skipReceivedActions()`/`settle()` before moving a clock or opening a gate 
 ## Android standalone · 0.7 recovery
 
 See [reconstruction status](../CHAT_FEATURES_STATUS.md) for Android-only changes and tests.
+
+`BackgroundWorkPanel.swift` and `SessionContextRing.swift` diverge for the standalone runtime. The Android panel also shows recovered GitHub Actions and APKLint observations. Session Info labels the reported token count, the estimated context occupancy and the absence of a reading.

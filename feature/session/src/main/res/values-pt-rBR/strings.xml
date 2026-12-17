@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="session_context_no_report">Sem contagem de tokens</string>
+    <string name="session_context_reported_tokens">%1$s tokens informados</string>
+    <string name="session_context_estimate_percent">≈%1$d%%</string>
+    <string name="session_context_usage_detail">%1$s na última leitura. Ocupação estimada, %2$s.</string>
     <!-- Agent activity glyph -->
     <string name="session_activity_running_description">Em execução</string>
     <!-- Background work panel -->
@@ -229,11 +233,18 @@
         <item quantity="many">%1$d scripts</item>
         <item quantity="other">%1$d scripts</item>
     </plurals>
+    <plurals name="session_background_work_task_count">
+        <item quantity="one">%1$d tarefa</item>
+        <item quantity="many">%1$d tarefas</item>
+        <item quantity="other">%1$d tarefas</item>
+    </plurals>
     <string name="session_background_work_summary">%1$s · %2$s</string>
     <string name="session_background_work_elapsed_seconds">%1$ds</string>
     <string name="session_background_work_elapsed_minutes">%1$dm %2$ss</string>
     <string name="session_background_work_elapsed_hours">%1$dh %2$sm</string>
     <string name="session_background_work_stop_script_label">Parar script</string>
+    <string name="session_background_work_stop_observation_label">Parar acompanhamento</string>
+    <string name="session_background_work_stop_observation_failed">Não foi possível parar o acompanhamento</string>
     <string name="session_background_work_stop_subagent_label">Parar subagente</string>
     <string name="session_background_work_stop_shell_label">Parar shell</string>
     <string name="session_background_work_stop_script_failed">Não foi possível parar o script</string>
@@ -344,4 +355,5 @@
     <string name="session_media_loading_earlier">Carregando…</string>
     <string name="session_media_earlier_failed">Não foi possível carregar as mensagens anteriores. Verifique sua conexão e tente novamente.</string>
     <string name="session_media_earlier_nothing_new">Nada novo nas mensagens que acabaram de ser carregadas. As anteriores podem ter mais.</string>
+    <string name="session_screen_vision">Visão de tela</string>
 </resources>

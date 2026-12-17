@@ -46,8 +46,12 @@ sealed interface EventEmission {
 /**
  * Keeps high-frequency events out of reducers: adjacent deltas for one part coalesce and flush
  * [flushInterval] after the first, at most 256 mutations per batch. A non-content event first
- * flushes the deltas it must follow. Under pressure, sessions off screen lose their streaming
- * deltas. Anything [emit] reports but [EventEmission.Enqueued] ends the batcher.
+ * flushes the deltas it must follow. Streaming deltas and tool-input deltas for sessions off
+ * screen are withheld so a hidden subagent does not wake the UI store, reducers and Compose
+ * every flush; their starts, ends and non-delta tool lifecycle events still pass, and their
+ * text/thought accumulators keep a bounded prefix for when they gain focus. Under pressure,
+ * unrecoverable partial off-screen accumulators are discarded; complete ones stay bounded by the
+ * byte and part limits. Anything [emit] reports but [EventEmission.Enqueued] ends the batcher.
  */
 class EventBatcher(
     private val scope: CoroutineScope,
@@ -88,8 +92,12 @@ class EventBatcher(
 
     /**
      * Attach a complete prefix whenever this connection has one: a screen can open between flush
-     * and delivery. Under pressure, sessions off screen drop streaming deltas but keep their ends
-     * and every other event.
+     * and delivery. Sessions without a screen keep a bounded accumulator so the next delta after
+     * they gain focus carries the prefix. Their streaming deltas are not emitted: hidden subagents
+     * must not wake the UI store, reducers and Compose every flush. Starts, ends and non-delta tool
+     * lifecycle events still pass so live activity can follow the step. Tool-input deltas are not
+     * accumulated; the durable end carries the full input. Under pressure, sessions off screen also
+     * lose unrecoverable accumulators: deltas whose start this connection did not see.
      */
     private fun prepare(events: List<OpenCodeLiveContentEvent>, sessionID: String): List<OpenCodeLiveContentEvent> {
         val focused = isFocused(sessionID)
@@ -110,11 +118,10 @@ class EventBatcher(
                 is OpenCodeLiveContentEvent.TextDelta -> {
                     val id = "${event.messageID}-text-${event.ordinal}"
                     val part = accumulate(id, event.delta, sessionID, focused, shed) ?: continue
-                    if (!part.fromStart && !focused) event else {
-                        val text = part.text.toString()
-                        if (focused) hooks.prepareMarkdown(id, text, true)
-                        if (part.fromStart) event.copy(accumulatedText = text) else event
-                    }
+                    if (!focused) continue
+                    val text = part.text.toString()
+                    hooks.prepareMarkdown(id, text, true)
+                    if (part.fromStart) event.copy(accumulatedText = text) else event
                 }
                 is OpenCodeLiveContentEvent.TextEnded -> {
                     val id = "${event.messageID}-text-${event.ordinal}"
@@ -126,10 +133,11 @@ class EventBatcher(
                 is OpenCodeLiveContentEvent.ReasoningDelta -> {
                     val delta = event.delta
                     if (delta == null) {
-                        if (shed) continue else event
+                        if (shed || !focused) continue else event
                     } else {
                         val id = "${event.messageID}-reasoning-${event.ordinal}"
                         val part = accumulate(id, delta, sessionID, focused, shed) ?: continue
+                        if (!focused) continue
                         if (part.fromStart) event.copy(accumulatedText = part.text.toString()) else event
                     }
                 }
@@ -139,7 +147,7 @@ class EventBatcher(
                     discarded.remove(id)
                     event
                 }
-                is OpenCodeLiveContentEvent.ToolInputDelta -> if (shed) continue else event
+                is OpenCodeLiveContentEvent.ToolInputDelta -> if (shed || !focused) continue else event
                 else -> event
             }
             kept += prepared
@@ -273,7 +281,7 @@ class EventBatcher(
         /** The event stream's buffer size. */
         const val BUFFER_CAPACITY = 128
         private const val BATCH_LIMIT = 256
-        private const val OFFSCREEN_PART_BYTE_LIMIT = 512 * 1024
+        private const val OFFSCREEN_PART_BYTE_LIMIT = 128 * 1024
         private const val OFFSCREEN_PART_LIMIT = 32
         private const val UNFINISHED_PART_LIMIT = 1024
     }

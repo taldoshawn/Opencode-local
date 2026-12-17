@@ -19,6 +19,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.isActive
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonObject
 
 internal val WAIT_POLL_TIMEOUT = 25.seconds
 
@@ -219,6 +220,16 @@ internal suspend fun requestForkSession(server: OpenCodeServer, sessionID: Strin
 
 internal suspend fun requestExportSession(server: OpenCodeServer, sessionID: String): ByteArray =
     perform("/api/experimental/session/$sessionID/export", timeout = 60.seconds, server = server).data
+
+internal suspend fun requestImportSession(server: OpenCodeServer, body: JsonObject): OpenCodeSession =
+    session(request<DataPayload<SessionPayload>>(
+        "/api/experimental/session/import",
+        method = "POST",
+        body = body.toString().encodeToByteArray(),
+        timeout = 60.seconds,
+        followsRedirects = false,
+        server = server,
+    ).data)
 
 internal suspend fun requestViewSession(server: OpenCodeServer, sessionID: String, idle: Long) {
     val receipts = dependency(SelfViewReceipts)

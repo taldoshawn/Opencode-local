@@ -72,8 +72,9 @@ private const val MAX_FRAME_BYTES = 16 * 1024 * 1024
  */
 internal fun subscribeEvents(server: OpenCodeServer): Flow<OpenCodeServerEvent> = flow {
     // The events sent and not yet taken by the collector. `callbackFlow` doesn't expose its
-    // buffer's fill level; the batcher sheds deltas for sessions off screen once half the buffer is
-    // waiting.
+    // buffer's fill level; the batcher withholds streaming and tool-input deltas for sessions off
+    // screen (starts, ends and tool lifecycle events pass) and sheds unrecoverable partial
+    // accumulators once half the buffer is waiting.
     val waiting = AtomicInteger(0)
     emitAll(eventSource(server, waiting).onEach { waiting.decrementAndGet() })
 }

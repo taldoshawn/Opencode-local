@@ -209,6 +209,8 @@ Phones come first, but every screen also has to look right on a tablet in landsc
 
 ## Dependencies
 
+- `com.google.mlkit:text-recognition` (app) bundles Latin OCR for offline screen reading, loaded on demand.
+
 All coordinates live in `gradle/libs.versions.toml`; modules reference catalog entries only.
 Core set: kotlinx.coroutines, kotlinx.serialization, OkHttp (+ okhttp-sse), DataStore, Coil 3,
 Compose/M3 (+ adaptive), Navigation3. Pre-declared for areas: Glance + WorkManager (system),

@@ -451,7 +451,7 @@ private val State.isRunningVoiceWork: Boolean
 val State.contextLimit: Int?
     get() {
         val usage = contextUsage ?: return null
-        return models.model(usage.model)?.contextLimit
+        return models.model(usage.model)?.contextLimit?.takeIf { it > 0 }
     }
 
 /** The share of the window used, as the TUI's percent; null hides the ring. */

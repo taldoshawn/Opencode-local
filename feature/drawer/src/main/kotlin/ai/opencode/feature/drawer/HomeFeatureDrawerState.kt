@@ -681,8 +681,10 @@ val HomeFeature.State.viewing: Viewing
     }
 
 /**
- * Every session with a screen, the open one and each pushed subagent: the event stream keeps all
- * of their deltas under load ([ai.opencode.server.EventStreamFocusClient]).
+ * Every session with a screen, the open one and each pushed subagent: only their streaming deltas
+ * reach the store. Other sessions keep a bounded prefix and pass starts, ends and tool lifecycle
+ * events; their partial accumulators are discarded under pressure
+ * ([ai.opencode.server.EventStreamFocusClient]).
  */
 val HomeFeature.State.streamFocusSessionIDs: Set<String>
     get() {

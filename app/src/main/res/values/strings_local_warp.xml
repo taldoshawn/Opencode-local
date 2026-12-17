@@ -1,12 +1,11 @@
 <resources>
-    <string name="local_warp_title">WARP and automatic recovery</string>
+    <string name="local_warp_title">WARP connectivity</string>
     <string name="local_warp_description">Uses the wgcf and wireproxy adapter extracted from instalar-termux, without Termux or Debian. Routes local engine requests through a loopback HTTP proxy; other apps are unchanged. The active route stays up while a replacement is checked.</string>
-    <string name="local_warp_auto">Detect free Zen/DeepSeek quota and recover</string>
-    <string name="local_warp_auto_note">After a confirmed free quota error, tries another WARP endpoint and sends “Continue.” in the affected chat only after verifying another public IP/network. Does not rotate for generic HTTP 429, context or model errors. Honors Retry-After, deduplicates events and pauses after five attempts in 30 minutes. Old route connections close after 15 seconds; other chats may be affected. A different IP may not restore provider availability.</string>
+    <string name="local_warp_auto_note">Provider quotas never change the network route or resend messages. Wait for the provider reset or explicitly choose an authorized model. Reconnecting WARP checks connectivity using the saved profile; it does not guarantee a different public IP.</string>
     <string name="local_warp_connect">Connect WARP and restart engine</string>
     <string name="local_warp_import">Import existing WARP profile (.conf)</string>
     <string name="local_warp_imported">WARP profile imported into private storage. Connect WARP to enable it.</string>
-    <string name="local_warp_rotate">Try another public IP now</string>
+    <string name="local_warp_rotate">Reconnect and test WARP</string>
     <string name="local_warp_disable">Disable WARP and restart engine</string>
     <string name="local_warp_off">WARP disconnected</string>
     <string name="local_warp_registering">Creating WARP profile</string>
@@ -14,7 +13,7 @@
     <string name="local_warp_connected">WARP connected — route verified</string>
     <string name="local_warp_rotating">Testing replacement endpoints</string>
     <string name="local_warp_waiting">Waiting before automatic recovery</string>
-    <string name="local_warp_failed">Recovery failed or paused — review connection</string>
+    <string name="local_warp_failed">WARP connection failed — review connectivity</string>
     <string name="local_warp_priority">When WARP is enabled, its local proxy takes priority over the manual proxy below. Configure it on the WARP page.</string>
     <string name="local_warp_terms_title">Set up WARP profile</string>
     <string name="local_warp_terms_note">This creates a Cloudflare WARP account using the unofficial wgcf client, as instalar-termux does. Continuing accepts the Cloudflare application terms. Keys stay in private app storage. You can import your existing WARP WireGuard profile instead. No provider API key is needed for registration.</string>

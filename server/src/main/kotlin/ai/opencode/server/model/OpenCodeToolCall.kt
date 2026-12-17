@@ -32,15 +32,27 @@ data class OpenCodeToolCall(
         @SerialName("streaming") Streaming("streaming"),
         @SerialName("running") Running("running"),
         @SerialName("completed") Completed("completed"),
-        @SerialName("error") Error("error");
+        @SerialName("error") Error("error"),
+        @SerialName("waiting") Waiting("waiting"),
+        @SerialName("interrupted") Interrupted("interrupted"),
+        @SerialName("unverified") Unverified("unverified"),
+        @SerialName("unknown") Unknown("unknown");
 
         companion object {
-            fun tool(value: String?): Status = entries.firstOrNull { it.rawValue == value } ?: Completed
+            fun tool(value: String?): Status = when (value) {
+                "pending", "queued" -> Waiting
+                "cancelled", "canceled", "aborted" -> Interrupted
+                else -> entries.firstOrNull { it.rawValue == value } ?: Unknown
+            }
 
-            fun shell(value: String?, exit: Int?): Status = when {
-                value == "running" -> Running
-                value == "exited" && (exit == null || exit == 0) -> Completed
-                else -> Error
+            fun shell(value: String?, exit: Int?): Status = when (value) {
+                "exited" -> when (exit) {
+                    null -> Unverified
+                    0 -> Completed
+                    else -> Error
+                }
+                "killed", "timeout" -> Interrupted
+                else -> tool(value)
             }
         }
     }

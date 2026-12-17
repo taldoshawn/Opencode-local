@@ -210,4 +210,8 @@
     <string name="composer_model_list_full_description">Full</string>
     <string name="composer_model_list_half_description">Half</string>
     <string name="composer_model_favorite_description">Favorite</string>
+    <string name="composer_harness_effort_label">Local execution effort</string>
+    <string name="composer_harness_effort_light">Local · Light</string>
+    <string name="composer_harness_effort_standard">Local · Standard</string>
+    <string name="composer_harness_effort_thorough">Local · Thorough</string>
 </resources>

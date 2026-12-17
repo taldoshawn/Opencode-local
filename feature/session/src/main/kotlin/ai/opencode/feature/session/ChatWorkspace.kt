@@ -26,6 +26,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.*
@@ -35,6 +36,11 @@ import java.util.UUID
 object SessionTools {
     data class Local(
         val accepts:(OpenCodeServer)->Boolean,
+        val vision:(String)->Unit = {},
+        val visionActive: kotlinx.coroutines.flow.StateFlow<Boolean> = kotlinx.coroutines.flow.MutableStateFlow(false),
+        val harnessEffort: kotlinx.coroutines.flow.StateFlow<ai.opencode.server.model.HarnessEffort>,
+        val sessionEfforts: kotlinx.coroutines.flow.StateFlow<Map<String, ai.opencode.server.model.HarnessEffort>>,
+        val setHarnessEffort: suspend (String?, ai.opencode.server.model.HarnessEffort) -> Unit,
         val grants:()->Map<String,Boolean>,
         val revoke:(String)->Unit,
         val archive:(String,String,String)->Unit
@@ -238,6 +244,7 @@ internal fun ChatWorkspaceSheet(store: StoreOf<State,Action>, initial:Pair<Strin
         Column(Modifier.fillMaxWidth().fillMaxHeight(.91f).imePadding().padding(horizontal = 16.dp)) {
             if(chat in isolated) TextButton(onClick={confirmEnd=true}) { Text(stringResource(R.string.lab_end)) }
             Text(stringResource(R.string.lab_title), style = OpenCodeTextStyles.headline)
+            if (local != null) TextButton(onClick = { local.vision(session.id) }) { Text(stringResource(R.string.session_screen_vision)) }
             LazyRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 items(tabs.size) { index ->
                     TextButton(onClick = { page = index }) {
@@ -476,7 +483,10 @@ internal fun ChatWorkspaceSheet(store: StoreOf<State,Action>, initial:Pair<Strin
                                             OpenCodeToolCall.Status.Completed -> OpenCodeIcon(SFSymbol.CheckmarkCircle,null)
                                             OpenCodeToolCall.Status.Error -> OpenCodeIcon(SFSymbol.ExclamationmarkTriangle,null)
                                             OpenCodeToolCall.Status.Running -> CircularProgressIndicator(Modifier.size(18.dp),strokeWidth=2.dp)
-                                            OpenCodeToolCall.Status.Streaming -> OpenCodeIcon(SFSymbol.Clock,null)
+                                            OpenCodeToolCall.Status.Streaming, OpenCodeToolCall.Status.Waiting ->
+                                                OpenCodeIcon(SFSymbol.Clock, null)
+                                            OpenCodeToolCall.Status.Interrupted, OpenCodeToolCall.Status.Unverified, OpenCodeToolCall.Status.Unknown ->
+                                                OpenCodeIcon(SFSymbol.ExclamationmarkTriangle, null)
                                         }
                                     }
                                     TextButton(onClick={details=!details}) {
@@ -699,24 +709,30 @@ internal fun ChatWorkspaceSheet(store: StoreOf<State,Action>, initial:Pair<Strin
 internal fun ColumnScope.PromptLibrary(project: String, query: String, insert: (String) -> Unit) {
     val store = remember { shared(ChatWorkspace.prompts) }
     val saved by store.flow.collectAsState()
-    var id by remember { mutableStateOf("") }
-    var title by remember { mutableStateOf("") }
-    var tags by remember { mutableStateOf("") }
-    var body by remember { mutableStateOf("") }
-    var global by remember { mutableStateOf(false) }
+    var id by remember(project) { mutableStateOf("") }
+    var title by remember(project) { mutableStateOf("") }
+    var tags by remember(project) { mutableStateOf("") }
+    var body by remember(project) { mutableStateOf("") }
+    var global by remember(project) { mutableStateOf(false) }
     fun load(key: String, data: List<String>) {
         id = key; title = data[1]; tags = data[2]; body = data[3]; global = data[0] == "*"
     }
-    LazyColumn(Modifier.weight(1f)) {
+    val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+    val scope = rememberCoroutineScope()
+    fun openEditor(key: String, data: List<String>) {
+        load(key, data)
+        scope.launch { listState.scrollToItem(0) }
+    }
+    LazyColumn(Modifier.weight(1f).testTag("prompt-library"),state=listState) {
         item {
-            OpenCodeTextField(title,{ title = it.take(96) },label=stringResource(R.string.lab_name))
+            OpenCodeTextField(title,{ title = it.take(96) },modifier=Modifier.testTag("prompt-title"),label=stringResource(R.string.lab_name))
             OpenCodeTextField(tags,{ tags = it.take(128) },label=stringResource(R.string.lab_tags))
-            OpenCodeTextField(body,{ body = it.take(8192) },label=stringResource(R.string.lab_content),maxLines=5)
+            OpenCodeTextField(body,{ body = it.take(8192) },modifier=Modifier.testTag("prompt-body"),label=stringResource(R.string.lab_content),maxLines=5)
             Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically) {
                 Checkbox(global,{global=it});Text(stringResource(R.string.lab_global))
             }
             Row {
-                TextButton(enabled=title.isNotBlank() && body.isNotBlank() && (id.isNotBlank() || saved.size < 128),onClick={
+                TextButton(modifier=Modifier.testTag("prompt-save"),enabled=title.isNotBlank() && body.isNotBlank() && (id.isNotBlank() || saved.size < 128),onClick={
                     val key = id.ifBlank { UUID.randomUUID().toString() }
                     store.update { it + (key to listOf(if (global) "*" else project,title,tags,body)) }
                     load("",listOf(project,"","",""))
@@ -726,11 +742,11 @@ internal fun ColumnScope.PromptLibrary(project: String, query: String, insert: (
             }
         }
         items(saved.entries.filter { (_,value) -> value.size == 4 && value[0] in setOf("*",project) && value.drop(1).any { it.contains(query,true) } }, key={it.key}) { (key,value) ->
-            Text(value[1]+" · "+value[2])
+            Text(value[1]+" · "+value[2],modifier=Modifier.testTag("prompt-entry-$key"))
             Row {
-                TextButton(onClick={load(key,value)}) { Text(stringResource(ai.opencode.core.R.string.common_edit)) }
-                TextButton(onClick={load("",value)}) { Text(stringResource(R.string.lab_duplicate)) }
-                TextButton(onClick={insert(value[3])}) { Text(stringResource(R.string.lab_insert)) }
+                TextButton(onClick={openEditor(key,value)}) { Text(stringResource(ai.opencode.core.R.string.common_edit)) }
+                TextButton(modifier=Modifier.testTag("prompt-duplicate-$key"),onClick={openEditor("",value)}) { Text(stringResource(R.string.lab_duplicate)) }
+                TextButton(modifier=Modifier.testTag("prompt-insert-$key"),onClick={insert(value[3])}) { Text(stringResource(R.string.lab_insert)) }
             }
         }
     }

@@ -1,5 +1,7 @@
 package ai.opencode.feature.transcript.rows
 
+import ai.opencode.core.strings.localized
+import ai.opencode.feature.transcript.R
 import ai.opencode.server.model.OpenCodeToolCall
 import kotlinx.serialization.json.*
 import java.time.Duration
@@ -41,10 +43,12 @@ internal object ActivityReports {
             }
         }
         return when (call.name.substringAfterLast("android_device_").trimStart('_')) {
-            "apklint_decompile", "apklint_status" -> Operation("Descompilar APK", "doc", "transfer")
+            "github_action_wait" -> Operation("GitHub Actions", "gearshape", "action")
+            "apklint_decompile", "apklint_status", "apklint_wait" -> Operation("Descompilar APK", "doc", "transfer")
             "adb_root_shell" -> Operation("ADB · root", "terminal", "device")
             "adb_shell" -> Operation("ADB", "terminal", "device")
             "root_shell" -> Operation("Root · su", "terminal", "device")
+            "file_recovery" -> Operation("Recuperação de arquivos", "clock", "file_recovery")
             "task_checks" -> Operation("Verificações", "gearshape", "checks")
             "code_intel" -> when (call.input.obj?.get("action")?.string) {
                 "rename_local" -> Operation("Renomear símbolo local", "pencil", "intel")
@@ -111,8 +115,31 @@ internal object ActivityReports {
         "extracting" -> "Extraindo"
         else -> null
     }
+    fun jobDetails(snapshot: RunSnapshot): String? {
+        val run = runCatching { Json.parseToJsonElement(snapshot.result) as? JsonObject }.getOrNull()
+        val jobs = (run?.get("jobs") as? JsonArray)?.filterIsInstance<JsonObject>().orEmpty()
+        if (jobs.isEmpty()) return null
+        return jobs.joinToString("\n") { job ->
+            val steps = (job["steps"] as? JsonArray)?.filterIsInstance<JsonObject>().orEmpty()
+            val label = status(job.field("conclusion")) ?: status(job.field("status"))
+            val elapsed = runCatching {
+                Duration.between(Instant.parse(job.field("started_at")), Instant.parse(job.field("completed_at"))).seconds
+            }.getOrNull()?.takeIf { it >= 0 }?.let { "${it}s" }
+            val header = listOfNotNull(job.field("name"), label, elapsed).joinToString(" · ")
+            val detail = steps.mapNotNull { it.field("name") }.joinToString("\n") { "  $it" }
+            if (detail.isEmpty()) header else "$header\n$detail"
+        }
+    }
+
     fun report(call: OpenCodeToolCall): ActivityReport {
         fun input(k: String) = call.input.obj?.get(k)?.string?.take(240)
+        val observation = call.metadata["androidWait"]?.string
+        val jobID = call.metadata["jobID"]?.string
+        if (call.status == OpenCodeToolCall.Status.Completed && jobID != null &&
+            observation in setOf("github_action_wait", "apklint_wait")) {
+            val runLink = input("url")?.takeIf(RunMonitor::accepts)
+            return ActivityReport(localized(R.string.transcript_observation_started), false, listOfNotNull(input("id"), jobID), runLink)
+        }
         val op = operation(call)
         val data = if (op == null) null else call.output.firstOrNull()?.takeIf { it.length <= 512000 }?.let {
             runCatching { Json.parseToJsonElement(it) as? JsonObject }.getOrNull()
@@ -131,6 +158,10 @@ internal object ActivityReports {
             call.isShell && call.metadata["status"]?.string == "running" -> "Em segundo plano"
             call.status == OpenCodeToolCall.Status.Streaming -> "Preparando"
             call.status == OpenCodeToolCall.Status.Running -> "Em execução"
+            call.status == OpenCodeToolCall.Status.Waiting -> "Aguardando"
+            call.status == OpenCodeToolCall.Status.Interrupted -> "Interrompido"
+            call.status == OpenCodeToolCall.Status.Unverified -> "Não verificado"
+            call.status == OpenCodeToolCall.Status.Unknown -> "Estado desconhecido"
             op?.kind == "action" -> "Consulta concluída"
             else -> "Concluído"
         }
@@ -154,6 +185,11 @@ internal object ActivityReports {
                         if (trigger) "Solicitado · sem confirmação" else "Consulta concluída · estado desconhecido"
                 }
                 if (id != null && base != null) link = "$base/actions/runs/$id"
+                if (link == null && call.name.substringAfterLast("android_device_").trimStart('_') == "github_action_wait") {
+                    link = input("url")?.takeIf(RunMonitor::accepts)
+                }
+                run.field("warning")?.let { facts += it }
+                run.field("jobs_total")?.let { facts += "$it jobs informados pelo GitHub" }
                 facts += listOfNotNull(input("workflow_id") ?: run.field("name"), id?.let { "#$it" }).joinToString(" · ")
                 if (run.field("status") == "completed") {
                     val elapsed = runCatching { Duration.between(Instant.parse(run.field("run_started_at")),Instant.parse(run.field("updated_at"))).seconds }.getOrNull()
@@ -190,6 +226,8 @@ internal object ActivityReports {
                     steps.isEmpty() -> "Sem verificações registradas"
                     steps.any { it.field("state") == "failed" } -> "Falhou"
                     steps.any { it.field("state") == "interrupted" } -> "Interrompido"
+                    steps.any { it.field("state") == "unverified" } -> "Verificações sem revisão confirmada"
+                    steps.any { it.field("state") == "stale" } -> "Verificações desatualizadas"
                     passed == steps.size && result.field("checksPassed") == "true" -> "Verificações passaram"
                     else -> "Verificações pendentes"
                 }
@@ -200,13 +238,29 @@ internal object ActivityReports {
                         "running" -> "em execução"
                         "interrupted" -> "interrompida"
                         "background" -> "sem confirmação final"
+                        "stale" -> "revisão alterada"
+                        "unverified" -> "revisão indisponível"
                         else -> if (it.field("ready") == "false") "aguarda dependências" else "pendente"
                     }
                     facts += "${it.field("id")} · $label"
                 }
             }
+            "file_recovery" -> if (call.status == OpenCodeToolCall.Status.Completed && !failed) {
+                state = when (result.field("state")) {
+                    "restored" -> "Restauração concluída"
+                    "conflict" -> "Conflito de revisão"
+                    else -> "Checkpoints consultados"
+                }
+                val restored = (result["restored"] as? JsonArray)?.size
+                val conflicts = (result["conflicts"] as? JsonArray)?.size
+                restored?.let { facts += "$it arquivo(s) restaurado(s)" }
+                conflicts?.takeIf { it > 0 }?.let { facts += "$it conflito(s)" }
+            }
             "transfer" -> {
-                if (!failed) state = status(result.field("stage")) ?: "Consultar andamento"
+                if (!failed && call.status == OpenCodeToolCall.Status.Completed) {
+                    state = status(result.field("stage")) ?: "Consultar andamento"
+                }
+                if (result.field("waitExpired") == "true") facts += "Tempo de espera atingido"
                 val total = result.field("total")?.toLongOrNull()
                 val bytes = result.field("bytes")?.toLongOrNull()
                 if (total != null && total > 0 && bytes != null && bytes in 0..total) facts += "${100*bytes/total}%"
@@ -221,6 +275,7 @@ internal object ActivityReports {
                 } else facts += listOfNotNull(call.inputPath, input("pattern"), input("inspect"))
             }
         }
+        call.metadata["transactionID"]?.string?.let { facts += "Checkpoint $it" }
         val patch = result.field("patch")
         if (patch != null) {
             val counts = patch.lineSequence().groupingBy { it.firstOrNull() }.eachCount()
@@ -229,6 +284,6 @@ internal object ActivityReports {
         val start = call.startedAt
         val end = call.completedAt
         if (start != null && end != null && end >= start) facts += "${Duration.between(start,end).toMillis()} ms · chamada"
-        return ActivityReport(state, failed || state == "Falhou", facts.filter { it.isNotBlank() }.map { it.take(250) }, link, patch)
+        return ActivityReport(state, failed || state == "Falhou" || state == "Conflito de revisão", facts.filter { it.isNotBlank() }.map { it.take(250) }, link, patch)
     }
 }

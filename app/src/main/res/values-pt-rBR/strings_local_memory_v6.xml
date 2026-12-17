@@ -1,6 +1,6 @@
 <resources>
     <string name="local_low_memory">Modo de baixo consumo de memória</string>
-    <string name="local_low_memory_note">No modo econômico, a WebView inativa é liberada após 15 segundos. O motor desliga a compilação JIT, o que pode deixar algumas operações mais lentas. Reinicie o motor para aplicar. O consumo depende da conversa e das ferramentas.</string>
+    <string name="local_low_memory_note">No modo econômico, fica uma única aba ativa do navegador, a WebView é liberada após 15 segundos em segundo plano, transferências grandes ficam em disco, o warming de modelos é desativado, serviços de localização inativos são descarregados após 2 minutos e o motor local inicia com uma meta menor de crescimento do heap JavaScript (não é um limite rígido), o que pode deixar algumas operações mais lentas. Sessões em execução e tarefas em segundo plano são preservadas. Reinicie o motor para aplicar. O consumo depende da conversa e das ferramentas.</string>
     <string name="local_memory_cleanup">Remover temporários expirados do navegador</string>
     <string name="local_memory_cleaned">Temporários expirados removidos; projetos e conversas preservados.</string>
     <string name="local_memory_monitor">Medir PSS a cada 10 segundos com o app visível</string>

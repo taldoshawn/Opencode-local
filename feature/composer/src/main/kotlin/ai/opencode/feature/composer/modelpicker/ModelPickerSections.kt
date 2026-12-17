@@ -100,6 +100,7 @@ data class ModelPickerState(
     val showsAllModels: Boolean = false,
     /** This server's remembered labels (`modelDisplayNamesByServer[server.persistenceID]`). */
     val modelDisplayNames: ModelDisplayNames = ModelDisplayNames(),
+    val harnessEffort: ai.opencode.server.model.HarnessEffort? = null,
 ) {
     /** Resolve a label without borrowing another provider's capabilities. */
     val currentModelName: String

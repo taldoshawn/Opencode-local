@@ -75,6 +75,23 @@ class LocalAgentsActivity : ComponentActivity() {
                                 Field(R.string.local_agents_name, agent.name) { editing = agent.copy(name = it) }
                                 Field(R.string.local_agents_description, agent.description) { editing = agent.copy(description = it) }
                                 Field(R.string.local_config_default_model, agent.model) { editing = agent.copy(model = it) }
+                                var showModes by remember { mutableStateOf(false) }
+                                Box {
+                                    SettingsRow(
+                                        title = getString(R.string.local_agents_mode),
+                                        symbol = null,
+                                        value = getString(agent.mode.label()),
+                                        onClick = { showModes = true },
+                                    )
+                                    DropdownMenu(expanded = showModes, onDismissRequest = { showModes = false }) {
+                                        LocalAgentFiles.Mode.entries.forEach { mode ->
+                                            DropdownMenuItem(text = { Text(getString(mode.label())) }, onClick = {
+                                                editing = agent.copy(mode = mode)
+                                                showModes = false
+                                            })
+                                        }
+                                    }
+                                }
                                 Field(R.string.local_agents_permissions, agent.permissions) { editing = agent.copy(permissions = it) }
                                 Field(R.string.local_agents_instructions, agent.instructions) { editing = agent.copy(instructions = it) }
                                 SettingsButtonRow(title = getString(R.string.local_settings_save), enabled = !busy, onClick = { operation { editing = withContext(Dispatchers.IO) { files.save(agent).also { saveOrder() } } } })
@@ -87,6 +104,12 @@ class LocalAgentsActivity : ComponentActivity() {
         }
         deleting?.let { item -> OpenCodeAlertDialog(onDismissRequest = { deleting = null }, title = { Text(getString(R.string.local_agents_delete)) }, text = { Text(item.name) }, confirmButton = { TextButton(onClick = { deleting = null; operation { withContext(Dispatchers.IO) { files.delete(item); saveOrder() } } }) { Text(getString(R.string.local_agents_delete)) } }, dismissButton = { TextButton(onClick = { deleting = null }) { Text(getString(R.string.local_settings_cancel)) } }) }
     }
+    private fun LocalAgentFiles.Mode.label() = when (this) {
+        LocalAgentFiles.Mode.Primary -> R.string.local_agents_mode_primary
+        LocalAgentFiles.Mode.Subagent -> R.string.local_agents_mode_subagent
+        LocalAgentFiles.Mode.All -> R.string.local_agents_mode_all
+    }
+
     private fun saveOrder() { ai.opencode.core.sharing.shared(ai.opencode.server.model.LocalAgentOrdering.order).set(files.listMetadata().map { it.name }) }
     @Composable private fun Field(label: Int, value: String, change: (String) -> Unit) {
         OpenCodeTextField(value = value, onValueChange = change, label = getString(label), modifier = Modifier.fillMaxWidth().padding(16.dp))

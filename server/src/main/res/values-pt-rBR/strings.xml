@@ -84,6 +84,12 @@
     <string name="server_tool_shell_killed">O shell foi encerrado à força</string>
     <string name="server_tool_shell_exit_code">O comando terminou com o código %1$d</string>
     <string name="server_notice_session_update">Atualização da sessão</string>
+    <string name="server_notice_observation_finished">Operação bem-sucedida</string>
+    <string name="server_notice_observation_failed">Falha na operação</string>
+    <string name="server_notice_observation_action_required">Requer ação</string>
+    <string name="server_notice_observation_interrupted">Interrompido</string>
+    <string name="server_notice_observation_waiting">Ainda pendente</string>
+    <string name="server_notice_observation_unverified">Resultado sem confirmação</string>
 
     <!-- ConnectionFailureDetail.kt -->
     <string name="server_connection_failed">Falha na conexão</string>
@@ -217,4 +223,6 @@
     <string name="server_model_variant_max">Máximo</string>
     <string name="server_delivery_steering">Orientação</string>
     <string name="server_delivery_queued">Na fila</string>
+    <string name="server_run_error_rate_limit_reset">Requisições ao provedor pausadas. Tente após %1$s ou escolha outro modelo autorizado.</string>
+    <string name="server_run_error_quota_reset">Cota de uso esgotada. Aguarde até %1$s ou escolha outro modelo autorizado.</string>
 </resources>

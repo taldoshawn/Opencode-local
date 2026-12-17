@@ -466,6 +466,7 @@ internal data class ComposerSnapshot(
     val backgroundAgents: Int,
     val backgroundShells: Int,
     val backgroundScripts: Int,
+    val includesObservations: Boolean,
     val goal: OpenCodeGoal.Status?,
     val sideQuestions: SideQuestionSummary?,
     val queuedMessages: List<OpenCodeQueuedInput>,
@@ -522,6 +523,7 @@ internal data class ComposerSnapshot(
                 backgroundAgents = state.activeSubagents.size,
                 backgroundShells = state.backgroundShells.size,
                 backgroundScripts = state.backgroundScripts.size,
+                includesObservations = state.backgroundScripts.any { it.isObservation },
                 goal = state.goal?.status,
                 sideQuestions = state.sideQuestions.summary,
                 queuedMessages = state.queuedInputRows.filter { it.waitsInQueuedPill },
@@ -1388,6 +1390,7 @@ private fun SessionComposerEnv.BackgroundActivity() {
         agents = s.backgroundAgents,
         shells = s.backgroundShells,
         scripts = s.backgroundScripts,
+        includesObservations = s.includesObservations,
         modifier = if (anchor != null) Modifier.backgroundActivityAnchor(anchor) else Modifier,
     )
 }

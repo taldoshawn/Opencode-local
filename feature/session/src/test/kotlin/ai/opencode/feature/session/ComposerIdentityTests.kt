@@ -12,6 +12,7 @@ import ai.opencode.server.model.OpenCodePendingInput
 import ai.opencode.server.model.OpenCodeTranscriptItem
 import android.app.Activity
 import android.app.Application
+import android.content.res.Configuration
 import android.os.Bundle
 import android.os.Looper
 import android.view.View
@@ -27,8 +28,11 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertNotNull
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -37,6 +41,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowChoreographer
 
 /**
  * Pushing and popping a subagent flips the session screen's `isCovered`, and the composer's text
@@ -48,6 +53,17 @@ import org.robolectric.annotation.Config
 @Config(sdk = [35])
 class ComposerIdentityTests {
     @get:Rule val isolation = TestIsolationRule()
+    private var previousFrameMode = false
+
+    @Before fun controlFrameTiming() {
+        previousFrameMode = ShadowChoreographer.isPaused()
+        // This test steps the clock in pump(). Keep scheduled frames from advancing it again.
+        ShadowChoreographer.setPaused(true)
+    }
+
+    @After fun restoreFrameTiming() {
+        ShadowChoreographer.setPaused(previousFrameMode)
+    }
 
     @Test fun pushingAndPoppingSubagentKeepsComposerStructuralIdentity() {
         val state = makeSessionState(
@@ -132,7 +148,7 @@ class ComposerIdentityTests {
         val controller = Robolectric.buildActivity(ComponentActivity::class.java)
         try {
             controller.setup()
-            pump()
+            pumpUntil { recorded.any { it == SessionFeature.Action.Task } && sessionStore.state.isVisible }
             assertEquals(1, recorded.count { it == SessionFeature.Action.Task })
             assertEquals(true, sessionStore.state.isVisible)
             assertEquals(
@@ -141,7 +157,10 @@ class ComposerIdentityTests {
             )
 
             recorded.clear()
-            controller.recreate()
+            val originalActivity = controller.get()
+            val updated = Configuration(originalActivity.resources.configuration).apply { fontScale += 0.1f }
+            controller.configurationChange(updated).visible()
+            assertNotSame(originalActivity, controller.get())
             pump()
             assertEquals("Activity recreation must not re-send SessionFeature.Action.Task", 0, recorded.count { it == SessionFeature.Action.Task })
             assertEquals(
@@ -157,7 +176,7 @@ class ComposerIdentityTests {
             // Switching to a new visit on the same store still starts that screen's task.
             recorded.clear()
             sessionStore.send(SessionFeature.Action.PreviewStateReplaced(sessionStore.state.copy(visit = sessionStore.state.visit + 1)))
-            pump()
+            pumpUntil { recorded.any { it == SessionFeature.Action.Task } }
             assertEquals("A new taskIdentity still starts Action.Task once", 1, recorded.count { it == SessionFeature.Action.Task })
         } finally {
             app.unregisterActivityLifecycleCallbacks(callbacks)
@@ -171,6 +190,13 @@ class ComposerIdentityTests {
     private fun pump() {
         repeat(4) {
             shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(20))
+        }
+    }
+
+    private fun pumpUntil(condition: () -> Boolean) {
+        repeat(20) {
+            if (condition()) return
+            pump()
         }
     }
 

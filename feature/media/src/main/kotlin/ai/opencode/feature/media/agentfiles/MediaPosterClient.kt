@@ -37,6 +37,7 @@ class MediaPosterClient(
         private const val FRAME_SIDE = 360
 
         private val cache = object : LruCache<String, MediaPoster>(48) {}
+        init { MemoryWarningCenter.default.observe { cache.evictAll() } }
         private val permits = Semaphore(2)
 
         /** The file a poster reads: the copy on disk while large prefetches wait, else [download]'s. */

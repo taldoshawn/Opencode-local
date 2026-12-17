@@ -522,17 +522,22 @@ class AgentSelectionComposerTests {
             val draft = State.draft(testServer, null, emptyList(), visit = 1)
             val store = Store(draft, SessionFeature(), dependencies = values)
             val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup()
+            fun awaitAgent(expected: String) {
+                repeat(20) {
+                    if (store.state.currentAgentName == expected) return
+                    shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(30))
+                }
+                assertEquals(expected, store.state.currentAgentName)
+            }
             try {
                 val view = ComposeView(activity.get())
                 activity.get().setContentView(view)
                 view.setContent { OpenCodeAppTheme { SessionComposer(store) } }
-                shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(200))
-                assertEquals("Build", store.state.currentAgentName)
+                awaitAgent("Build")
 
                 // Home replaced its initial draft in place: same visit and no session ID on either server.
                 store.send(Action.PreviewStateReplaced(draft.copy(server = testServer.copy(url = "http://localhost:10"))))
-                shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(200))
-                assertEquals("Review", store.state.currentAgentName)
+                awaitAgent("Review")
             } finally {
                 activity.pause().stop().destroy()
                 store.close()

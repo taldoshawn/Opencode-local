@@ -41,8 +41,13 @@ class WarpSwitchboard(port: Int = 40000) : Closeable {
             sockets.remove(client); runCatching { client.close() }; permits.release()
         }
     }
+    fun clear() {
+        backend.set(0)
+        sockets.forEach { runCatching { it.close() } }; sockets.clear()
+    }
     override fun close() {
         runCatching { server.close() }
-        sockets.forEach { runCatching { it.close() } }; sockets.clear(); executor.shutdownNow()
+        clear()
+        executor.shutdownNow()
     }
 }

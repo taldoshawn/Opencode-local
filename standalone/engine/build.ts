@@ -20,7 +20,8 @@ const compiler=path.join(root,"node_modules/.bun/typescript@6.0.3/node_modules/t
 if(new Bun.CryptoHasher("sha256").update(await Bun.file(compiler).arrayBuffer()).digest("hex")!=="569177652966bd528c319171c7dd22860dbf72bde116cbc4f644f1d02bb12e39") throw Error("Unexpected TypeScript compiler")
 const portability:BunPlugin={name:"android-bionic", setup(build){
   build.onResolve({filter:/^oc-pinned-typescript$/},()=>({path:compiler}))
-  build.onLoad({filter:/core\/src\/(environment\/local|tool\/plugin\/(edit|read|patch|grep|glob)|tool\/runtime|file-write)\.ts$/},async ({path})=>({contents:patch(path,await Bun.file(path).text()),loader:"ts"}))
+  build.onResolve({filter:/^oc-managed-device$/},()=>({path:path.join(import.meta.dir,"managed-device.ts")}))
+  build.onLoad({filter:/packages\/(?:core\/src\/(?:plugin\/(?:provider\/openrouter|goal)|environment\/local|tool\/plugin\/(?:edit|read|write|patch|grep|glob|shell)|tool\/(?:runtime|mcp)|job(?:\/(?:list|recovery))?|session\/(?:runner\/retry|model-request|compaction|execution\/restart|background|compaction-background|subagent-completion)|file-write|permission|shell|model-retry)|schema\/src\/job|server\/src\/process)\.ts$/},async ({path})=>({contents:patch(path,await Bun.file(path).text()),loader:"ts"}))
   build.onLoad({filter:/plugin[/\\]src[/\\]runtime-modules\.ts$/},()=>({contents:runtimeSource,loader:"ts"}))
   build.onLoad({filter:/[/\\]internal[/\\]httpApi(?:Scalar|Swagger)\.js$/},()=>({contents:'export const css="";export const javascript=""',loader:"js"}))
   build.onLoad({filter:/platform-node-shared[/\\]dist[/\\]NodeWS\.js$/},()=>({contents:'export { createWebSocketStream, extension, Receiver, Sender, subprotocol, WebSocket, WebSocketServer } from "ws"',loader:"js"}))

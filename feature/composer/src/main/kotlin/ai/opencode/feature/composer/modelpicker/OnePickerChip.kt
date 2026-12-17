@@ -132,9 +132,10 @@ fun OnePickerChip(
         OnePickerChipRoll(key, animates, reduceMotion, label = "onePickerName", modifier = Modifier.weight(1f, fill = false)) { rolled ->
             Row(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (OnePickerTunables.CHIP_SHOWS_LOGO && (state.currentModel != null || model != null)) {
-                    OnePickerProviderMark(
-                        providerID = state.currentModel?.providerID ?: "opencode",
-                        canonical = model?.canonicalProviderID,
+                    OnePickerModelMark(
+                        model = model,
+                        provider = state.currentModel?.providerID ?: "opencode",
+                        modelKey = model?.key ?: state.currentModel?.id,
                         size = 15.dp,
                         tint = OpenCodeTheme.colors.secondaryText,
                     )

@@ -1,0 +1,21 @@
+<resources>
+    <string name="vision_title">Visão de tela</string>
+    <string name="vision_privacy">Ative a leitura para a conversa selecionada. O texto de acessibilidade poderá ser enviado ao provedor quando o agente consultar a tela. A captura exige consentimento do Android. Imagens exigem autorização separada. Telas protegidas podem ficar indisponíveis. Campos editáveis são excluídos.</string>
+    <string name="vision_active">Visão de tela ativa</string>
+    <string name="vision_idle">Visão de tela parada</string>
+    <string name="vision_stop">Parar visão de tela</string>
+    <string name="vision_denied">A captura de tela não foi autorizada.</string>
+    <string name="vision_external">Permitir que a conversa selecionada envie imagens da tela ao provedor do modelo</string>
+    <string name="vision_capture">Autorizar captura de tela</string>
+    <string name="vision_accessibility">Autorizar texto de acessibilidade</string>
+    <string name="vision_floating">Abrir conversa flutuante</string>
+    <string name="vision_region">Selecionar região da tela</string>
+    <string name="vision_auto">Automático</string>
+    <string name="vision_once">Captura única</string>
+    <string name="vision_continuous">Visão contínua</string>
+    <string name="vision_text">Somente texto</string>
+    <string name="vision_detailed">Visão detalhada</string>
+    <string name="vision_message">Mensagem</string>
+    <string name="vision_send">Enviar</string>
+    <string name="vision_history">Manter até quatro capturas na memória até parar</string>
+</resources>

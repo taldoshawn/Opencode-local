@@ -1,75 +1,67 @@
 package ai.opencode.feature.session
 
 import ai.opencode.core.sharing.shared
-import androidx.compose.foundation.layout.Column
-
 import ai.opencode.core.testing.TestIsolationRule
 import ai.opencode.core.ui.OpenCodeTheme
-import android.os.Looper
-import androidx.activity.ComponentActivity
-import androidx.activity.compose.setContent
-import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.ui.semantics.SemanticsOwner
-import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.semantics.getOrNull
-import androidx.compose.ui.platform.LocalView
-import org.junit.*
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.text.AnnotatedString
+import org.junit.Assert.assertEquals
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
-import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
-import java.util.concurrent.TimeUnit
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk=[35],qualifiers="w360dp-h800dp")
+@Config(sdk = [35], qualifiers = "w360dp-h800dp")
 class PromptRenderTests {
-    @get:Rule val isolation=TestIsolationRule()
+    private val compose = createComposeRule()
+    @get:Rule val rules: RuleChain = RuleChain.outerRule(TestIsolationRule()).around(compose)
+
     @Test fun promptScopeDuplicationAndDraft() {
-        val controller=Robolectric.buildActivity(ComponentActivity::class.java).setup()
-        val activity=controller.get()
-        val saved=shared(ChatWorkspace.prompts)
-        saved.set(mapOf("a" to listOf("demo","Local prompt","demo","Insert this"),"b" to listOf("other","Private prompt","other","Never show")))
-        var owner:SemanticsOwner?=null
-        var draft=""
-        fun descendants(node:SemanticsNode):List<SemanticsNode> = listOf(node)+node.children.flatMap(::descendants)
-        fun nodes()=owner?.rootSemanticsNode?.let(::descendants).orEmpty()
-        fun text(node:SemanticsNode)=node.config.getOrNull(SemanticsProperties.Text)?.joinToString { it.text }.orEmpty()
-        fun waitFor(label:String):SemanticsNode {
-            repeat(100) {
-                shadowOf(Looper.getMainLooper()).idleFor(32,TimeUnit.MILLISECONDS)
-                nodes().firstOrNull { text(it).contains(label) }?.let { return it }
-                Thread.sleep(3)
-            }
-            error("Missing $label in "+nodes().map(::text))
-        }
-        fun click(label:String) {
-            waitFor(label)
-            val node=nodes().first { text(it).contains(label) && !it.config.contains(SemanticsProperties.Disabled) }
-            check(node.config.getOrNull(SemanticsActions.OnClick)?.action?.invoke()==true)
-        }
+        val saved = shared(ChatWorkspace.prompts)
+        val original = listOf("demo", "Local prompt", "demo", "Insert this")
+        val foreign = listOf("other", "Private prompt", "other", "Never show")
+        saved.set(mapOf("a" to original, "b" to foreign))
+        var draft = ""
         try {
-            activity.setContent {
-                val view=LocalView.current
-                owner=view.javaClass.getMethod("getSemanticsOwner").invoke(view) as SemanticsOwner
-                OpenCodeTheme(reduceMotion=true) {
-                    Column { PromptLibrary("demo","") {draft=it} }
+            compose.setContent {
+                OpenCodeTheme(reduceMotion = true) {
+                    Column(Modifier.fillMaxSize()) { PromptLibrary("demo", "") { draft = it } }
                 }
             }
-            waitFor("Local prompt")
-            Assert.assertTrue(nodes().none { text(it).contains("Private prompt") })
-            click("Insert in draft")
-            Assert.assertEquals("Insert this",draft)
-            click("Duplicate")
-            shadowOf(Looper.getMainLooper()).idleFor(100,TimeUnit.MILLISECONDS)
-            click("Save")
-            Assert.assertEquals(2,saved.value.values.count { it[0]=="demo" })
+            val library = compose.onNodeWithTag("prompt-library")
+            library.performScrollToIndex(1)
+            compose.onNodeWithTag("prompt-entry-b", useUnmergedTree = true).assertDoesNotExist()
+            compose.onNodeWithTag("prompt-insert-a").performClick()
+            compose.runOnIdle { assertEquals("Insert this", draft) }
+            compose.onNodeWithTag("prompt-duplicate-a").performClick()
+            compose.waitForIdle()
+            compose.onNodeWithTag("prompt-title").assert(
+                SemanticsMatcher.expectValue(SemanticsProperties.EditableText, AnnotatedString("Local prompt")),
+            )
+            compose.onNodeWithTag("prompt-body").assert(
+                SemanticsMatcher.expectValue(SemanticsProperties.EditableText, AnnotatedString("Insert this")),
+            )
+            compose.onNodeWithTag("prompt-save").assertIsEnabled().performClick()
+            compose.runOnIdle {
+                assertEquals(2, saved.value.values.count { it == original })
+                assertEquals(original, saved.value["a"])
+                assertEquals(foreign, saved.value["b"])
+            }
         } finally {
-            saved.set(emptyMap())
-            controller.pause().stop().destroy()
+            compose.runOnIdle { saved.set(emptyMap()) }
         }
     }
 }

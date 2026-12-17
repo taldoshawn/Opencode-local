@@ -919,6 +919,19 @@ class BackgroundWorkTests {
         assertTrue(moved.hasBackgroundWork)
     }
 
+    @Test fun recoveredObservationIsVisibleWithoutItsToolCall() = sessionTest { h ->
+        val state = h.state().copy(jobs = listOf(
+            job("active", OpenCodeJob.Kind.AndroidWait).copy(title = "GitHub Actions · alice/android #123"),
+            job("finished", OpenCodeJob.Kind.AndroidWait, running = false),
+            job("other", OpenCodeJob.Kind.AndroidWait, owner = child.id),
+        ).associateBy { it.id })
+        val observation = state.backgroundScripts.single()
+        assertEquals("active", observation.id)
+        assertEquals("GitHub Actions · alice/android #123", observation.label)
+        assertTrue(observation.isObservation)
+        assertTrue(state.hasBackgroundWork)
+    }
+
     @Test fun anIdleSubagentStaysListedWhileItsTreeRunsAJob() = sessionTest { h ->
         val base = h.state().copy(familySessions = listOf(session, child, grandchild))
         assertTrue(base.activeSubagents.isEmpty())

@@ -137,6 +137,12 @@ data class OpenCodeRunError(
     fun line(resetTime: String? = null): String = when (type) {
         "aborted" -> localized(R.string.server_run_error_aborted)
         "permission.rejected" -> localized(R.string.server_run_error_permission_rejected)
+        "provider.rate-limit" ->
+            if (resetTime == null) unwrapErrorMessage(message).ifBlank { kindLine }
+            else localized(R.string.server_run_error_rate_limit_reset, resetTime)
+        "provider.quota" ->
+            if (resetTime == null) unwrapErrorMessage(message).ifBlank { kindLine }
+            else localized(R.string.server_run_error_quota_reset, resetTime)
         "provider.free-limit" ->
             if (resetTime == null) localized(R.string.server_run_error_free_limit)
             else localized(R.string.server_run_error_free_limit_reset, resetTime)

@@ -105,8 +105,9 @@ private fun HomeFeature.fullBody(): Reducer<State, Action> =
         .onChange({ it.pollingPauseIsStale }) { _, _, state ->
             if (state.pollingPauseIsStale) state.syncingPollingPause() else Reduced(state)
         }
-        // The stream sheds other sessions' deltas under load, never these. Watched over all of
-        // Home, so Catch Up reconciling to another card counts too (cd04514c).
+        // Only these sessions' streaming deltas reach the store; other sessions keep a bounded
+        // accumulator and only their starts, ends and tool lifecycle events pass. Watched over all
+        // of Home, so Catch Up reconciling to another card counts too (cd04514c).
         .onChange({ it.streamFocusSessionIDs }) { _, new, state ->
             dependency(EventStreamFocusClient).publish(streamFocusOwner, new)
             Reduced(state)

@@ -11,6 +11,7 @@ import ai.opencode.server.testing.WireFixture.Reply
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.jsonObject
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -25,6 +26,22 @@ class SessionSheetWireTests {
 
     private val model = OpenCodeModelRef(id = "fixture-model", providerID = "fixture")
     private fun json(text: String): JsonElement = Json.parseToJsonElement(text)
+
+    @Test fun importedConversationUsesTheEngineTransferRoute() = runTest {
+        val body = json("""{"info":{"id":"ses_imported"},"messages":[],"location":{"directory":"/work/app"}}""").jsonObject
+        val fixture = WireFixture { request ->
+            if (request.route == "POST /api/experimental/session/import") {
+                Reply.Json(200, """{"data":{"id":"ses_imported","projectID":"prj","title":"Imported","time":{"created":1,"updated":2},"location":{"directory":"/work/app"}}}""")
+            } else Reply.status(404)
+        }
+        try {
+            val imported = OpenCodeClient.liveValue.importSession(fixture.server, body)
+            assertEquals("ses_imported", imported.id)
+            assertEquals(body, fixture.requests.single().json())
+        } finally {
+            fixture.close()
+        }
+    }
 
     @Test fun contextDecodingMatchesTheTUI() {
         fun reading(messages: String, next: Boolean = false): OpenCodeContextReading {

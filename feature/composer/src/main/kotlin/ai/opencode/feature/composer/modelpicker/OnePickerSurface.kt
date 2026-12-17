@@ -1,5 +1,6 @@
 package ai.opencode.feature.composer.modelpicker
 
+import ai.opencode.core.strings.localized
 import ai.opencode.core.ui.openCodeFieldContainer
 import ai.opencode.core.ui.OpenCodeTextFieldDefaults
 import ai.opencode.core.ui.OpenCodeShape
@@ -408,6 +409,7 @@ class OnePickerCatalogCache {
         val recentLimit: Int,
         val showsAllModels: Boolean,
         val frozen: List<ModelPickerSection>?,
+        val harnessEffort: ai.opencode.server.model.HarnessEffort? = null,
     ) {
         /**
          * The catalog's inputs as they are now, listing [recents] as the picker's recent rows and
@@ -422,6 +424,7 @@ class OnePickerCatalogCache {
             currentModelID = state.currentModelInfo?.id,
             currentLevel = state.currentLevel,
             modelVariants = state.modelVariants,
+            harnessEffort = state.harnessEffort,
             filter = state.modelFilter,
             recentLimit = OnePickerTunables.RECENTS,
             showsAllModels = OnePickerTunables.SHOWS_ALL_MODELS,
@@ -511,6 +514,7 @@ internal fun ModelPickerState.onePickerSnapshotSections(sections: List<ModelPick
             val scale = ModelLevelScale(model.variants)
             val parsed = OnePickerCatalog.parsedSearchLevel(query, model)
             val shown = if (parsed.matched) parsed.level else rememberedLevel(model)
+            val operational = if (scale.isAdjustable) null else harnessEffort
             val providerTitle = ModelProviderGroup.title(model.providerID)
             val needsSubtitle = mixesProviders || model.shortName in duplicateShortNames
             val isPrimaryCurrent = model.id == currentID && !highlightedCurrentYet
@@ -525,9 +529,10 @@ internal fun ModelPickerState.onePickerSnapshotSections(sections: List<ModelPick
                 isCurrent = isPrimaryCurrent,
                 isFavorite = model.id in favorites,
                 inFavoritesSection = section.kind == ModelPickerSection.Kind.Favorites,
-                isAdjustable = scale.isAdjustable,
+                isAdjustable = scale.isAdjustable || operational != null,
                 shownLevel = shown,
-                levelLabel = ModelLevelScale.label(shown),
+                levelLabel = operational?.let { localized(it.labelResource()) } ?: ModelLevelScale.label(shown),
+                operationalEffort = operational,
                 hasParsedSearchLevel = parsed.matched,
                 showsArc = OnePickerTunables.ROW_SHOWS_ARC,
                 rowHeight = OnePickerTunables.ROW_HEIGHT,

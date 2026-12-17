@@ -1,6 +1,7 @@
 package ai.opencode.feature.composer
 
 import ai.opencode.core.log.AppLog
+import ai.opencode.feature.media.MemoryWarningCenter
 import android.content.Context
 import androidx.core.graphics.createBitmap
 import android.graphics.BitmapFactory
@@ -49,10 +50,16 @@ import kotlin.math.tan
  * honoured, a handful of tiles per card, and the card credits “© OpenStreetMap contributors”. Never
  * log coordinates or tile URLs.
  */
-internal class SharedLocationSnapshots(private val context: Context) {
+internal class SharedLocationSnapshots(
+    private val context: Context,
+    memoryWarnings: MemoryWarningCenter = MemoryWarningCenter.default,
+) {
     private val memory = object : LruCache<String, ImageBitmap>(MEMORY_BYTES) {
         override fun sizeOf(key: String, value: ImageBitmap): Int = value.width * value.height * 4
     }
+    private val stopWarnings = memoryWarnings.observe { memory.evictAll() }
+
+    fun close() = stopWarnings()
 
     private val client: OkHttpClient by lazy {
         val agent = userAgent(context)

@@ -29,7 +29,7 @@ class LocalEngineService : Service() {
         val open = PendingIntent.getActivity(this, 2, Intent(this, ai.opencode.app.MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         val tools = PendingIntent.getActivity(this, 3, Intent(this, LocalToolsActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         startForeground(4201, Notification.Builder(this, CHANNEL)
-            .setSmallIcon(android.R.drawable.stat_notify_sync)
+            .setSmallIcon(ai.opencode.app.R.drawable.ic_notification)
             .setContentTitle(getString(R.string.app_local_engine_channel))
             .setContentText(getString(R.string.app_local_engine_notification))
             .setContentIntent(open).setOngoing(true)
@@ -51,6 +51,8 @@ class LocalEngineService : Service() {
                             sendBroadcast(Intent(RECOVERED).setPackage(packageName))
                         }
                         backoff = 3000L
+                    } else {
+                        client.checkHealth()
                     }
                     delay(5000)
                 } catch (e: kotlinx.coroutines.CancellationException) { throw e }

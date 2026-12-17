@@ -1102,6 +1102,17 @@ class OpenCodeClientDecodingTests {
     }
 
     @Test
+    fun providerQuotaAndThrottlePreserveResetWindowsWithoutLosingOriginalDetails() {
+        for (type in listOf("provider.rate-limit", "provider.quota")) {
+            val items = decode("""{"data":[{"id":"msg_wait","type":"assistant","content":[],"time":{"created":1000,"completed":2000},"error":{"type":"$type","message":"fixture original refusal","retryAfterMs":1800000}}]}""")
+            val error = items.filterIsInstance<OpenCodeTranscriptItem.RunError>().single().error
+            assertEquals(Instant.ofEpochMilli(1_802_000), error.resetAt)
+            assertTrue(error.line("12:30").contains("12:30"))
+            assertTrue(error.details.contains("fixture original refusal"))
+        }
+    }
+
+    @Test
     fun runErrorsReadInPlainWordsWithTheirRawCodeKept() {
         val items = decode(
             """

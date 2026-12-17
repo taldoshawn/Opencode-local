@@ -61,7 +61,9 @@ data class InlineToolRow(
         get() = when (kind) {
             is Kind.Tool -> kind.call.status == OpenCodeToolCall.Status.Running || kind.call.status == OpenCodeToolCall.Status.Streaming
             is Kind.Thought -> kind.inProgress
-            is Kind.Reads -> kind.calls.any { it.status != OpenCodeToolCall.Status.Completed }
+            is Kind.Reads -> kind.calls.any {
+                it.status == OpenCodeToolCall.Status.Running || it.status == OpenCodeToolCall.Status.Streaming
+            }
             is Kind.Notice -> false
         }
 
@@ -227,7 +229,9 @@ data class InlineToolRow(
         }
 
         private fun isMergeableRead(call: OpenCodeToolCall): Boolean =
-            call.name == "read" && call.status != OpenCodeToolCall.Status.Error
+            call.name == "read" && call.status in listOf(
+                OpenCodeToolCall.Status.Streaming, OpenCodeToolCall.Status.Running, OpenCodeToolCall.Status.Completed,
+            )
 
         /**
          * A row's one-line detail. Code Mode's `execute` names the tools its script called (or the

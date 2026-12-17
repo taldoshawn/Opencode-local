@@ -18,4 +18,10 @@
 <string name="local_config_files">Browse existing configuration, MCP and skills files</string>
 <string name="local_file_missing">This file does not exist yet. Saving creates it.</string>
 <string name="local_restore_confirm">Discard this draft and load the selected version?</string>
+<string name="local_agents_mode">Agent mode</string>
+<string name="local_agents_mode_primary">Primary</string>
+<string name="local_agents_mode_subagent">Subagent</string>
+<string name="local_agents_mode_all">Primary and subagent</string>
+<string name="local_engine_diagnostics">Engine diagnostics</string>
+<string name="local_engine_diagnostics_empty">No engine diagnostics recorded</string>
 </resources>

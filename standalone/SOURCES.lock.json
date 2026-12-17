@@ -37,6 +37,11 @@
     "webkitSourceCommit": "d6375c72affe0f70222cdcb45012b10f0bf3a9d5",
     "webkitSourceUrl": "https://github.com/oven-sh/WebKit"
   },
+  "syntaxGrammars": {
+    "version": "0.1.13",
+    "url": "https://registry.npmjs.org/tree-sitter-wasms/-/tree-sitter-wasms-0.1.13.tgz",
+    "sha256": "66a54a9bbb2685e8f61b458cef1474db54e72979ee2de168e8b602b562350dd0"
+  },
   "boringssl": {
     "url": "https://android.googlesource.com/platform/external/boringssl",
     "ref": "android-13.0.0_r1",
@@ -74,5 +79,12 @@
       "loadAlignment": 16384,
       "goToolchainZipHash": "h1:wAoHYF9gHXZdyCyZT4yuWhbjdIC/Iv5dpQsE+H3FgGU="
     }
+  },
+  "infinite-audit": {
+    "url": "https://gitlab.com/jekooo/opencode-infinite.git",
+    "tag": "v2.66.1",
+    "commit": "72a64d31f094a60e2a35cc4c3bf2c1cb19df26f4",
+    "role": "Selective behavioral audit only; not a vendored dependency or complete upstream import",
+    "matrix": "docs/infinite-sync/README.md"
   }
 }

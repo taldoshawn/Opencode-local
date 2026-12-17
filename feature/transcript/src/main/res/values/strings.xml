@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="transcript_observation_started">Monitoring started</string>
     <!-- Shared -->
     <string name="transcript_open_named">Open %1$s</string>
 

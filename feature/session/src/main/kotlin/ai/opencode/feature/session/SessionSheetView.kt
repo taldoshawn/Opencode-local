@@ -778,22 +778,28 @@ private fun ContextRow(details: SessionSheetDetails) {
     val alignment = if (isAccessibilitySize) RollingNumberAlignment.Start else RollingNumberAlignment.End
     val ringSize = with(LocalDensity.current) { (16 * fontScale).dp }
     val contextLabel = stringResource(R.string.session_sheet_context)
-    val unknownValue = stringResource(R.string.session_sheet_unknown_description)
+    val unknownValue = stringResource(R.string.session_context_no_report)
+    val count = usage?.let { NumberFormat.getIntegerInstance(appFormattingLocale()).format(it.tokens) }
+    val reported = count?.let { stringResource(R.string.session_context_reported_tokens, it) } ?: unknownValue
+    val estimate = details.contextFraction?.let { stringResource(R.string.session_context_estimate_percent, SessionContextRing.percent(it)) }
+    val spoken = if (usage != null && estimate != null) {
+        stringResource(R.string.session_context_usage_detail, reported, SessionContextText.accessibilityValue(usage.tokens, details.contextLimit))
+    } else reported
     DetailRow(
         contextLabel,
         Modifier.testTag("session-sheet-context").clearAndSetSemantics {
             contentDescription = contextLabel
-            stateDescription = usage?.let { SessionContextText.accessibilityValue(it.tokens, details.contextLimit) } ?: unknownValue
+            stateDescription = spoken
         },
     ) {
         val fraction = details.contextFraction
         when {
-            fraction != null -> Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            fraction != null && estimate != null -> Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 SessionContextRing(fraction, Modifier.size(ringSize), lineWidth = 2.2.dp)
-                RollingNumber("${SessionContextRing.percent(fraction)}%", style = OpenCodeTextStyles.callout, alignment = alignment)
+                RollingNumber(estimate, style = OpenCodeTextStyles.callout, alignment = alignment)
             }
-            usage != null -> RollingNumber(stringResource(R.string.session_sheet_context_tokens, NumberFormat.getIntegerInstance(appFormattingLocale()).format(usage.tokens)), style = OpenCodeTextStyles.callout, alignment = alignment)
-            else -> Text("—", style = OpenCodeTextStyles.callout, color = OpenCodeTheme.colors.secondaryText)
+            usage != null -> RollingNumber(reported, style = OpenCodeTextStyles.callout, alignment = alignment)
+            else -> Text(unknownValue, style = OpenCodeTextStyles.callout, color = OpenCodeTheme.colors.secondaryText)
         }
     }
 }

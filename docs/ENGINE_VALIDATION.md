@@ -12,27 +12,29 @@ A ferramenta `code_intel` usa o serviço de linguagem TypeScript 6.0.3 por deman
 - `rename_local` exige a revisão SHA-256, posição e novo identificador. O escopo é uma variável local ou um parâmetro de função dentro da primeira fonte. Conflitos de nome, avaliação dinâmica, referências externas, sintaxe inválida e propriedades abreviadas impedem a gravação. O caminho passa pela aprovação de edição, releitura e verificação após escrita. Arquivos com BOM ficam fora desta edição.
 - Conjuntos pequenos reutilizam um único serviço por até 15 segundos sem atividade. Cada consulta relê as fontes e atualiza suas versões. Trocar o conjunto, renomear ou exceder 256 mil unidades de texto descarta o índice. O módulo do compilador pode continuar na memória do Bun.
 
+Para Java, Kotlin, Python e Rust, `code_intel` também tem análise sintática por Tree-sitter para símbolos, imports, ocorrências de identificadores e erros de parsing. As gramáticas são carregadas sob demanda. O resultado marca explicitamente o escopo sintático e a ausência de resolução semântica.
+
 ## Evidência de execução
 
-`task_checks` registra até 32 comandos em ordem de dependência. Os IDs devem ser únicos e cada dependência deve referenciar uma etapa anterior. Exemplo de entrada para um projeto que tenha os dois scripts indicados e um npm disponível no Shell:
+`task_checks` registra até 32 comandos e ordena as dependências no motor. Os IDs são únicos. Referências ausentes e ciclos são rejeitados. Em um projeto com os scripts indicados e npm disponível no Shell, o plano pode usar a seguinte entrada.
 
 ```json
-{"steps":[{"id":"unit","command":"npm test"},{"id":"integration","command":"npm run integration","after":["unit"]}]}
+{"steps":[{"id":"unit","command":"npm test","criterion":"Testes unitários passam","priority":50},{"id":"integration","command":"npm run integration","after":["unit"]}]}
 ```
 
-O agente executa os comandos pelo Shell normal, no diretório padrão e sem alterar a linha registrada. A consulta com `{}` mostra saídas, dependências e interrupções. A substituição do plano exige o identificador atual em `replace`. O diário privado em `XDG_STATE_HOME/oc-checks` armazena hashes dos comandos, identificadores e resultados. Use IDs sem segredos.
+O agente executa os comandos pelo Shell normal, no diretório padrão e sem alterar a linha registrada. A consulta com `{}` mostra saídas, dependências e interrupções. `next` lista as etapas disponíveis, ordenadas por `priority`. A substituição do plano exige seu identificador atual em `replace`, preserva etapas compatíveis em execução e pode manter a evidência das etapas que continuam válidas. O diário privado em `XDG_STATE_HOME/oc-checks` armazena hashes dos comandos, identificadores e resultados. Use IDs sem segredos.
 
-O motor recusa uma etapa dependente antes de seus pré-requisitos. Uma saída zero em primeiro plano confirma apenas aquele comando. Comandos em segundo plano precisam de uma nova verificação em primeiro plano. Uma reexecução invalida os dependentes. Write, Edit, Patch, renomeação e delegação observados pelo gancho invalidam as evidências da sessão. Mudanças externas ou realizadas por comandos arbitrários, ADB e MCP exigem revisão independente. Essa ferramenta ainda não supervisiona integralmente subagentes ou valida a cobertura dos testes.
+O Shell registra o resultado real de um comando de verificação, inclusive quando o job termina em segundo plano. A opção `inputs` aceita até oito arquivos locais autorizados por etapa para comparação por SHA-256. Sem `inputs`, a revisão usa metadados do diretório local. Mudanças na área coberta invalidam a etapa e suas dependentes. Revisão indisponível, etapa interrompida ou saída desconhecida deixam a verificação sem confirmação. O escopo devolvido pela ferramenta informa os diretórios excluídos e a política de links simbólicos.
 
 ## Acompanhamento de Actions
 
-Expanda uma atividade com URL canônica e ID real e toque em **Acompanhar execução**. A leitura começa por ação do usuário. A cada 15 segundos, enquanto a atividade estiver aberta e o app em primeiro plano, são consultados o estado e os dez primeiros jobs. O cartão resume até oito e mantém o link para a execução completa. A consulta para na conclusão, erro, saída do componente ou por solicitação. O resultado original permanece no histórico.
+Abra uma atividade com URL canônica e ID real e toque em **Acompanhar execução**. O aplicativo observa até três execuções em paralelo, independentemente do cartão aberto. O monitor consulta até quatro páginas de 25 jobs por execução e usa backoff para erros transitórios, incluindo o intervalo enviado pelo GitHub. A conclusão da execução e os avisos de consulta dos jobs são tratados separadamente. Uma execução pode ser acompanhada pelo modelo com `github_action_wait`, que devolve o resultado real por meio da chamada MCP em andamento.
 
 A leitura usa a API REST fixa do GitHub e recusa redirecionamentos. Para projetos privados, a credencial Bearer do servidor MCP `github` nos endereços oficiais aceitos precisa ter acesso de leitura a Actions. Sem ela, a consulta usa acesso público. O aplicativo confere a identidade do repositório e da execução antes de apresentar o resultado. Um disparo sem ID não inicia acompanhamento.
 
 ## Descompilação e consentimento
 
-O serviço continua sendo Toolvito, com autorização explícita em Transferências. O modelo pode passar `wait_stage` e `id` a `apklint_status` para aguardar uma mudança por até 15 segundos. A espera não bloqueia o envio nem altera o limite de execução do Shell. Recusa, interrupção e falha são erros MCP acompanhados do estado real. A retomada é bloqueada enquanto outra transferência estiver ativa ou aguardando autorização.
+O envio ao Toolvito exige autorização explícita em Transferências. A ferramenta `apklint_wait` espera até 15 minutos pelo estado terminal, inclusive quando a autorização está pendente. O worker observa a mudança de estado pelo aplicativo. `apklint_status` continua disponível para consulta pontual e para espera por mudança de etapa. A retomada de um processamento remoto usa o ID e a credencial já persistidos quando o estágio permite, sem reenviar o APK.
 
 ## Reproduzir a validação
 

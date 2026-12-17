@@ -101,6 +101,7 @@ internal data class JobInfo(
     val status: String,
     val childSessionID: String? = null,
     val time: Time? = null,
+    val title: String? = null,
 ) {
     @Serializable
     data class Time(val started: Double? = null)
@@ -112,6 +113,7 @@ internal data class JobInfo(
         isRunning = status == "running",
         childSessionID = childSessionID,
         startedAt = time?.started?.let(::instantFromMillis),
+        title = title,
     )
 }
 

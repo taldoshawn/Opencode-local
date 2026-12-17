@@ -5,7 +5,7 @@ import ai.opencode.core.dependencies.DependencyKey
 import ai.opencode.core.dependencies.dependency
 import android.content.Context
 import ai.opencode.core.sharing.SharedKey
-import ai.opencode.core.sharing.shared
+import ai.opencode.core.sharing.SharedStore
 import android.content.Intent
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.first
@@ -24,29 +24,30 @@ import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 
-class LocalApkLint(private val context: Context, private val network: OkHttpClient? = null) {
+class LocalApkLint(
+    private val context: Context,
+    private val network: OkHttpClient? = null,
+    tokenStorage: SharedStore? = null,
+) {
     data class JobInfo(val id: String, val file: String, val project: String, val size: Long, val sha256: String, val stage: String, val bytes: Long = 0, val total: Long = 0, val detail: String = "", val result: String = "", val remoteID: String = "", val resumeAllowed: Boolean = false, val started: Long = System.currentTimeMillis())
     // Keep the job bearer out of task records, tool outputs, cache and project files.
-    private val secrets by lazy { shared(SharedKey.keychain("toolvito-job-tokens-v1", "{}")) }
-    private val ephemeral=ConcurrentHashMap<String,String>()
+    private val tokenStore by lazy { tokenStorage ?: if (network == null) dependency(SharedStore) else SharedStore.inMemory() }
+    private val secrets by lazy { tokenStore.reference(SharedKey.keychain("toolvito-job-tokens-v1", "{}")) }
     @Synchronized private fun rememberToken(id:String, value:String?) {
-        if(network!=null) {
-            if(value==null) ephemeral.remove(id) else ephemeral[id]=value
-            return
-        }
         val entries=JSONObject(secrets.value)
         val live=mutable.value.map { it.id }.toSet()
         entries.keys().asSequence().toList().filter { it !in live }.forEach { entries.remove(it) }
         if(value==null) entries.remove(id) else entries.put(id,value)
         secrets.set(entries.toString())
     }
-    private fun readToken(id:String):String = (if(network!=null) ephemeral[id] else JSONObject(secrets.value).optString(id)).orEmpty()
+    private fun readToken(id:String):String = JSONObject(secrets.value).optString(id)
         .also { check(it.isNotEmpty()) { "Credencial de tarefa indisponível" } }
     private val mutable = MutableStateFlow<List<JobInfo>>(emptyList())
     val state = mutable.asStateFlow()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val activeCalls = ConcurrentHashMap<Job, Call>()
     private val tasks = ConcurrentHashMap<String, Job>()
+    private val recoverableWaits = mutableSetOf<String>()
     private val folder = File(context.noBackupFilesDir, "standalone/apklint-jobs").apply { mkdirs() }
     private val http by lazy { network ?: OkHttpClient.Builder().connectionPool(ConnectionPool(0, 1, TimeUnit.SECONDS)).proxy(Proxy.NO_PROXY).connectTimeout(20, TimeUnit.SECONDS).readTimeout(90, TimeUnit.SECONDS).writeTimeout(90, TimeUnit.SECONDS).followRedirects(false).retryOnConnectionFailure(false).build() }
     private var lastProgress = 0L
@@ -60,17 +61,34 @@ class LocalApkLint(private val context: Context, private val network: OkHttpClie
         }
     }
     init {
-        mutable.value = folder.listFiles().orEmpty().filter { it.extension == "json" }.sortedByDescending { it.lastModified() }.take(16).mapNotNull { file -> runCatching {
-            val j = JSONObject(file.readText()); UUID.fromString(j.getString("id")); if (j.getString("stage") !in setOf("done", "failed", "denied")) { File(folder, "${j.getString("id")}.apk").delete(); File(folder, "${j.getString("id")}.zip").delete() }; JobInfo(j.getString("id"), j.getString("file"), j.getString("project"), j.getLong("size"), j.getString("sha256"), if (j.getString("stage") in setOf("done", "failed", "denied")) j.getString("stage") else "interrupted", detail = j.optString("detail"), result = j.optString("result"), remoteID = j.optString("remoteID"), resumeAllowed = j.optBoolean("resumeAllowed"), started = j.optLong("started",file.lastModified()))
-        }.getOrNull() }.asReversed()
+        mutable.value = folder.listFiles().orEmpty().filter { it.extension == "json" }
+            .sortedByDescending { it.lastModified() }.take(16).mapNotNull { file -> runCatching {
+                val record = JSONObject(file.readText())
+                val id = record.getString("id")
+                require(UUID.fromString(id).toString() == id && file.name == "$id.json")
+                val stage = record.getString("stage")
+                val remote = record.optString("remoteID")
+                val canResume = record.optBoolean("resumeAllowed") && remote.matches(REMOTE_ID)
+                val terminal = stage in terminalStages
+                val info = JobInfo(id, record.getString("file"), record.getString("project"),
+                    record.getLong("size"), record.getString("sha256"), if (terminal) stage else "interrupted",
+                    detail = record.optString("detail"), result = record.optString("result"), remoteID = remote,
+                    resumeAllowed = canResume, started = record.optLong("started", file.lastModified()))
+                if (!terminal) {
+                    File(folder, "$id.apk").delete()
+                    File(folder, "$id.zip").delete()
+                }
+                if (canResume && stage in setOf("processing", "downloading")) recoverableWaits.add(id)
+                info
+            }.getOrNull() }.asReversed()
     }
     private fun publish(info: JobInfo, persist: Boolean = true) = synchronized(this) {
-        mutable.value = (mutable.value.filterNot { it.id == info.id } + info).takeLast(16)
         if (persist) {
             val value = toJson(info).toString()
             val temp = File(folder, "${info.id}.new"); temp.writeText(value)
             java.nio.file.Files.move(temp.toPath(), File(folder, "${info.id}.json").toPath(), java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.ATOMIC_MOVE)
         }
+        mutable.value = (mutable.value.filterNot { it.id == info.id } + info).takeLast(16)
     }
     private fun current(id: String) = mutable.value.first { it.id == id }
     fun toJson(j: JobInfo): JSONObject = JSONObject().put("id", j.id).put("remoteID", j.remoteID).put("resumeAllowed", j.resumeAllowed).put("started",j.started).put("file", j.file).put("project", j.project).put("size", j.size).put("sha256", j.sha256).put("stage", j.stage).put("bytes", j.bytes).put("total", j.total).put("detail", j.detail).put("result", j.result)
@@ -84,6 +102,18 @@ class LocalApkLint(private val context: Context, private val network: OkHttpClie
         }
         return status(id)
     }
+    suspend fun awaitResult(id: String): String {
+        reattachCommittedWait(id)
+        val result = withTimeoutOrNull(90 * 60_000L) {
+            state.first { jobs ->
+                val job = jobs.firstOrNull { it.id == id }
+                job == null || job.stage in terminalStages
+            }.firstOrNull { it.id == id }
+        }
+        return if (result != null) toJson(result).toString()
+        else toJson(current(id)).put("waitExpired", true).toString()
+    }
+
     suspend fun request(path: String, projectDirectory: String): String = withContext(Dispatchers.IO) {
         val projects = File(context.noBackupFilesDir, "standalone/projects").canonicalFile
         val project = (if (projectDirectory == ".") File(projects, LocalDeviceSettings(context).project)
@@ -132,6 +162,11 @@ class LocalApkLint(private val context: Context, private val network: OkHttpClie
     @Synchronized fun cancel(id: String) {
         val info = current(id)
         if (info.stage == "awaiting_authorization") { authorize(id, false); return }
+        if (id in recoverableWaits) {
+            publish(info.copy(detail = "Operação cancelada"))
+            recoverableWaits.remove(id)
+            return
+        }
         tasks[id]?.let { job ->
             job.cancel()
             activeCalls.remove(job)?.cancel()
@@ -202,10 +237,11 @@ class LocalApkLint(private val context: Context, private val network: OkHttpClie
             .put("options",JSONObject().put("engine","jadx").put("deobfuscate",false))
             .put("files",JSONArray().put(description)),key=id)
         val remote=prepared.getString("job_id")
-        require(remote.matches(Regex("[a-zA-Z0-9_-]{1,200}")))
+        require(remote.matches(REMOTE_ID))
         val token=prepared.getString("token")
         require(token.length in 1..1024 && token.all { it.code in 33..126 })
         rememberToken(id,token)
+        tokenStore.flush()
         publish(current(id).copy(remoteID=remote))
         val uploads=prepared.getJSONArray("uploads")
         require(uploads.length()==1)
@@ -262,18 +298,31 @@ class LocalApkLint(private val context: Context, private val network: OkHttpClie
         delay(prepared.optLong("poll_after_ms",1000).coerceAtLeast(1000))
         resumeRemote(id,remote)
     }
+    @Synchronized private fun reattachCommittedWait(id: String) {
+        val info = current(id)
+        if (id !in recoverableWaits || !canStartTransfer()) return
+        if (runCatching { readToken(id) }.isFailure) {
+            publish(info.copy(detail = "Credencial de tarefa indisponível"))
+            recoverableWaits.remove(id)
+            return
+        }
+        resume(id)
+    }
+    private fun canStartTransfer() = tasks.isEmpty() && mutable.value.all { it.stage in terminalStages }
+
     @Synchronized fun resume(id: String) {
         val info = current(id)
         check(info.resumeAllowed && info.stage in setOf("failed","interrupted")) { "A tarefa não permite retomada" }
-        check(tasks.isEmpty() && mutable.value.none { it.stage !in setOf("done","failed","denied","interrupted") }) {
-            "Há outra transferência ativa ou aguardando autorização"
-        }
-        require(info.remoteID.matches(Regex("[a-zA-Z0-9_-]{1,200}")))
+        check(canStartTransfer()) { "Há outra transferência ativa ou aguardando autorização" }
+        require(info.remoteID.matches(REMOTE_ID))
         publish(info.copy(stage = "processing", detail = ""))
-        track(id, scope.launch {
+        recoverableWaits.remove(id)
+        val task = scope.launch(start = CoroutineStart.LAZY) {
             try { resumeRemote(id,info.remoteID) }
             catch (e: Exception) { fail(id,e) }
-        })
+        }
+        track(id, task)
+        task.start()
     }
     private suspend fun resumeRemote(id: String, remote: String) {
         val coroutineJob = currentCoroutineContext()[Job]!!
@@ -343,6 +392,8 @@ class LocalApkLint(private val context: Context, private val network: OkHttpClie
     }
     companion object Key : DependencyKey<LocalApkLint> {
         private const val API = "https://api.toolvito.com"
+        private val REMOTE_ID = Regex("[a-zA-Z0-9_-]{1,200}")
+        private val terminalStages = setOf("done", "failed", "denied", "interrupted")
         const val MAX_APK = 500L * 1024 * 1024
         override val liveValue get() = LocalApkLint(dependency(AppContext))
         override val testValue get(): LocalApkLint = error("Toolvito requires explicit injection in tests")

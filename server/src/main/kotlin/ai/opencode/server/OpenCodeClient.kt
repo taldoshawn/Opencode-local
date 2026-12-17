@@ -23,6 +23,7 @@ import ai.opencode.server.live.requestContextUsage
 import ai.opencode.server.live.requestCreateSession
 import ai.opencode.server.live.requestDeleteSession
 import ai.opencode.server.live.requestExportSession
+import ai.opencode.server.live.requestImportSession
 import ai.opencode.server.live.requestFamilyPendingRequests
 import ai.opencode.server.live.requestFindFiles
 import ai.opencode.server.live.requestForkSession
@@ -242,6 +243,7 @@ data class OpenCodeClient(
     val forkSession: suspend (server: OpenCodeServer, sessionID: String) -> OpenCodeSession,
     /** The `SessionTransfer` JSON body (`{"data": {"info", "messages"}}`). */
     val exportSession: suspend (server: OpenCodeServer, sessionID: String) -> ByteArray,
+    val importSession: suspend (server: OpenCodeServer, body: JsonObject) -> OpenCodeSession,
     val historyPage: suspend (server: OpenCodeServer, sessionID: String, cursor: String?) -> OpenCodeTranscriptPage,
     /** Settings › Developer › Server Details: MCP servers, skills, and sign-ins for the server's own location. */
     val serverCapabilities: suspend (server: OpenCodeServer) -> OpenCodeServerCapabilities,
@@ -393,6 +395,7 @@ data class OpenCodeClient(
             clearRevert = ::requestClearRevert,
             forkSession = ::requestForkSession,
             exportSession = ::requestExportSession,
+            importSession = ::requestImportSession,
             historyPage = ::requestHistoryPage,
             serverCapabilities = ::requestServerCapabilities,
             setMCPConnected = ::requestSetMCPConnected,
@@ -491,6 +494,7 @@ data class OpenCodeClient(
                     clearRevert = { _, _ -> unimplemented("clearRevert") },
                     forkSession = { _, _ -> unimplemented("forkSession") },
                     exportSession = { _, _ -> unimplemented("exportSession") },
+                    importSession = { _, _ -> unimplemented("importSession") },
                     historyPage = { _, _, _ -> unimplemented("historyPage") },
                     serverCapabilities = { OpenCodeServerCapabilities.empty },
                     setMCPConnected = { _, _, _ -> },

@@ -34,6 +34,33 @@ class ModelPickerTests {
     private fun model(modelID: String, providerID: String, name: String, variants: List<String> = emptyList()) =
         OpenCodeModel(modelID = modelID, providerID = providerID, name = name, variants = variants)
 
+    @Test fun modelMarksUseFamilyBeforeGatewayAndUnknownProviderFallsBack() {
+        val ember = ModelMark.drawable("opencode", null, "muse-ember-1.1-free", null)
+        val pickle = ModelMark.drawable("opencode", null, "big-pickle", null)
+        assertNotEquals(null, ember)
+        assertNotEquals(ember, pickle)
+        assertEquals(
+            ModelMark.drawable("deepseek", null, null, null),
+            ModelMark.drawable("opencode", null, "deepseek/deepseek-v4.1-flash-free", null),
+        )
+        assertNull(ModelMark.drawable("unknown-provider", null, "new-model", null))
+    }
+
+    @Test fun localEffortNeverEntersTheProviderVariantList() {
+        val promptOnly = model("test-plain", "opencode", "Plain")
+        val variantModel = model("test-effort", "opencode", "Variants", listOf("low", "high"))
+        val state = ModelPickerState(
+            models = listOf(promptOnly, variantModel),
+            harnessEffort = ai.opencode.server.model.HarnessEffort.Thorough,
+        )
+        val rows = state.onePickerSnapshotSections(state.modelSections).flatMap { it.rows }
+        val fallback = rows.first { it.model == promptOnly }
+        assertEquals(state.harnessEffort, fallback.operationalEffort)
+        assertNull(fallback.shownLevel)
+        assertEquals(emptyList<String>(), fallback.model.variants)
+        assertNull(rows.first { it.model == variantModel }.operationalEffort)
+    }
+
     private val cirrusZen = model("cirrus-4", "opencode", "Cirrus 4", listOf("low", "high"))
     private val mini = model("cirrus-4-mini", "opencode", "Cirrus 4 Mini")
     private val cirrusRouter = model("vendor/cirrus-4", "openrouter", "Cirrus 4", listOf("low", "medium", "high", "max"))

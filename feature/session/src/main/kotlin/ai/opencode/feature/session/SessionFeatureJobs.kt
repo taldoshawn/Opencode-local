@@ -26,7 +26,7 @@ import java.time.Instant
 // polled. The session's goal is read with them.
 
 /** A script the session moved to the background, while its job runs. */
-data class BackgroundScript(val id: String, val label: String, val startedAt: Instant?)
+data class BackgroundScript(val id: String, val label: String, val startedAt: Instant?, val isObservation: Boolean = false)
 
 /** Lists the open session's running jobs, its subagents' included. */
 internal fun SessionFeature.refreshJobs(state: State): Reduced<State, Action> {
@@ -150,7 +150,11 @@ internal fun SessionFeature.reduceJobs(state: State, action: Action): Reduced<St
             Reduced(next)
         } else {
             haptics.play(Haptic.error)
-            val text = localized(if (action.isSubagent) R.string.session_background_work_stop_subagent_failed else R.string.session_background_work_stop_script_failed)
+            val text = localized(when {
+                action.isSubagent -> R.string.session_background_work_stop_subagent_failed
+                state.jobs[action.id]?.kind == OpenCodeJob.Kind.AndroidWait -> R.string.session_background_work_stop_observation_failed
+                else -> R.string.session_background_work_stop_script_failed
+            })
             Reduced(appendInfo(next, text))
         }
     }
@@ -200,14 +204,15 @@ internal fun State.pruningJobs(ownedBy: String): State {
 }
 
 /**
- * The session's own Code Mode scripts running in the background, named by their first line. Every script runs as a
- * job, so one still blocking the turn has a running job too; only one whose `execute` call ended with the job's ID
- * has moved to the background.
+ * The session's observations and detached Code Mode scripts. A script remains in the transcript
+ * until its `execute` call returns the job's ID.
  */
 val State.backgroundScripts: List<BackgroundScript>
     get() {
         val sessionID = session?.id ?: return emptyList()
-        val running = jobs.values.filter { it.kind == OpenCodeJob.Kind.CodeMode && it.sessionID == sessionID }
+        val running = jobs.values.filter {
+            it.isRunning && it.sessionID == sessionID && (it.kind == OpenCodeJob.Kind.CodeMode || it.kind == OpenCodeJob.Kind.AndroidWait)
+        }
         if (running.isEmpty()) return emptyList()
         val labels = HashMap<String, String?>()
         for (item in items) {
@@ -216,8 +221,13 @@ val State.backgroundScripts: List<BackgroundScript>
             val jobID = call.metadata["jobID"]?.string?.takeIf { it.isNotEmpty() } ?: continue
             labels[jobID] = firstLine((call.input as? OpenCodeJSONValue.Object)?.values?.get("code")?.string)
         }
-        return running.filter { it.id in labels }
-            .map { BackgroundScript(it.id, labels[it.id] ?: it.id, it.startedAt) }
+        return running.mapNotNull {
+            when {
+                it.kind == OpenCodeJob.Kind.AndroidWait -> BackgroundScript(it.id, it.title ?: it.id, it.startedAt, isObservation = true)
+                it.id in labels -> BackgroundScript(it.id, labels[it.id] ?: it.id, it.startedAt)
+                else -> null
+            }
+        }
             .sortedBy { it.startedAt }
     }
 

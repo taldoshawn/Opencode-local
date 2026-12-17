@@ -188,8 +188,17 @@ internal fun HomeFeature.reduceServerEvent(state: State, event: OpenCodeServerEv
         }
 
         is OpenCodeServerEvent.JobUpdated -> {
-            val snapshots = state.sessionSnapshots.mapValues { (_, snapshot) -> snapshot.applying(event.job) }
-            val s = if (snapshots == state.sessionSnapshots) state else state.copy(sessionSnapshots = snapshots)
+            val snapshots = state.sessionSnapshots
+            var updated: LinkedHashMap<String, SessionFeature.SwitchSnapshot>? = null
+            for ((id, snapshot) in snapshots) {
+                val next = snapshot.applying(event.job)
+                if (next !== snapshot) {
+                    val map = updated ?: LinkedHashMap(snapshots).also { updated = it }
+                    map[id] = next
+                }
+            }
+            val changed = updated
+            val s = if (changed == null) state else state.copy(sessionSnapshots = changed)
             // Each screen keeps the jobs of its own tree.
             return Reduced(s, forwardToScreens(s, SessionFeature.Action.JobUpdated(event.job)) { it.session != null })
         }

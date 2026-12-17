@@ -3,7 +3,7 @@ package ai.opencode.app.local
 import android.content.Context
 import java.io.File
 
-/** Disk policy only: never kills the engine, clears conversations or caps Java/native heaps. */
+/** Low-memory policy: never kills the engine, clears conversations or caps Java/native heaps. */
 class LocalPerformance(private val context: Context) {
     private val preferences = context.getSharedPreferences("standalone-performance", Context.MODE_PRIVATE)
     var lowMemory: Boolean

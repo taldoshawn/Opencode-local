@@ -10,6 +10,7 @@ import ai.opencode.core.ui.OpenCodeTextStyles
 import ai.opencode.core.ui.OpenCodeTheme
 import ai.opencode.core.ui.SFSymbol
 import ai.opencode.feature.composer.R
+import ai.opencode.server.model.HarnessEffort
 import ai.opencode.server.model.OpenCodeModel
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -109,6 +110,7 @@ data class OnePickerRowItem(
     val showsArc: Boolean = false,
     val rowHeight: Double,
     val levelAlpha: Double,
+    val operationalEffort: HarnessEffort? = null,
 ) {
     val diffID: String get() = "$sectionID::${model.id}"
 
@@ -390,9 +392,9 @@ private fun OnePickerRowCell(item: OnePickerRowItem, actions: OnePickerListActio
                             .padding(start = 22.dp, end = if (item.isAdjustable) 4.dp else 22.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        OnePickerProviderMark(
-                            item.model.providerID,
-                            canonical = item.model.canonicalProviderID,
+                        OnePickerModelMark(
+                            model = item.model,
+                            provider = item.model.providerID,
                             size = 20.dp,
                             tint = if (item.isCurrent) colors.text else colors.secondaryText,
                         )
@@ -434,11 +436,17 @@ private fun rowHoldConfiguration(base: ViewConfiguration): ViewConfiguration = o
 private fun OnePickerLevelButton(item: OnePickerRowItem, onPickLevel: (String?) -> Unit) {
     val colors = OpenCodeTheme.colors
     val scale = ModelLevelScale(item.model.variants)
-    val currentIndex = scale.index(item.shownLevel)
+    val operational = item.operationalEffort
+    val currentIndex = operational?.ordinal ?: scale.index(item.shownLevel)
     var menuOpen by remember { mutableStateOf(false) }
     val tint = if (item.hasParsedSearchLevel) colors.text else colors.text.copy(alpha = item.levelAlpha.toFloat())
-    val step = { by: Int -> onPickLevel(scale.stepped(item.shownLevel, by)) }
-    val levelDescription = stringResource(R.string.composer_model_level_description, item.shortName)
+    val step = { by: Int ->
+        val level = if (operational == null) scale.stepped(item.shownLevel, by)
+        else "harness:" + HarnessEffort.entries[(operational.ordinal + by).coerceIn(0, HarnessEffort.entries.lastIndex)].id
+        onPickLevel(level)
+    }
+    val levelDescription = if (operational == null) stringResource(R.string.composer_model_level_description, item.shortName)
+    else stringResource(R.string.composer_harness_effort_label)
     val higherLevelText = stringResource(R.string.composer_model_level_higher_action)
     val lowerLevelText = stringResource(R.string.composer_model_level_lower_action)
     Box {
@@ -471,7 +479,15 @@ private fun OnePickerLevelButton(item: OnePickerRowItem, onPickLevel: (String?) 
             )
         }
         DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-            for (index in (0 until scale.count).reversed()) {
+            if (operational != null) {
+                for (effort in HarnessEffort.entries.reversed()) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(effort.labelResource())) },
+                        trailingIcon = if (effort == operational) ({ OpenCodeIcon(SFSymbol.Checkmark, null) }) else null,
+                        onClick = { menuOpen = false; onPickLevel("harness:" + effort.id) },
+                    )
+                }
+            } else for (index in (0 until scale.count).reversed()) {
                 val option = scale.level(index)
                 DropdownMenuItem(
                     text = { Text(ModelLevelScale.label(option)) },
@@ -506,4 +522,10 @@ private fun OnePickerShowAllRow(footer: OnePickerFooterSnapshot, onTap: () -> Un
         Text(title, style = OpenCodeTextStyles.subheadline, fontWeight = FontWeight.Medium, color = OpenCodeTheme.colors.secondaryText, modifier = Modifier.weight(1f))
         Text(hiddenText, style = OpenCodeTextStyles.footnote, color = OpenCodeTheme.colors.tertiaryText)
     }
+}
+
+internal fun HarnessEffort.labelResource() = when (this) {
+    HarnessEffort.Light -> R.string.composer_harness_effort_light
+    HarnessEffort.Standard -> R.string.composer_harness_effort_standard
+    HarnessEffort.Thorough -> R.string.composer_harness_effort_thorough
 }

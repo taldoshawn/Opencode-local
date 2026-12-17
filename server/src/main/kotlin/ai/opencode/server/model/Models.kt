@@ -64,6 +64,14 @@ data class OpenCodeModelRef(
     fun sameModel(other: OpenCodeModelRef): Boolean = id == other.id && providerID == other.providerID
 }
 
+enum class HarnessEffort(val id: String) {
+    Light("light"), Standard("standard"), Thorough("thorough");
+
+    companion object {
+        fun fromID(id: String?) = entries.firstOrNull { it.id == id }
+    }
+}
+
 data class OpenCodeModel(
     val modelID: String,
     val providerID: String,
@@ -287,9 +295,10 @@ data class OpenCodeJob(
     val isRunning: Boolean,
     val childSessionID: String? = null,
     val startedAt: Instant? = null,
+    val title: String? = null,
 ) {
     enum class Kind(val rawValue: String) {
-        Shell("shell"), Subagent("subagent"), Image("image"), Video("video"), CodeMode("codemode"), Unknown("");
+        Shell("shell"), Subagent("subagent"), Image("image"), Video("video"), CodeMode("codemode"), AndroidWait("android_wait"), Unknown("");
 
         companion object {
             fun of(raw: String): Kind = entries.firstOrNull { it.rawValue == raw } ?: Unknown

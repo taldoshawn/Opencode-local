@@ -3,6 +3,14 @@ package ai.opencode.feature.transcript.rows
 import ai.opencode.server.model.OpenCodeJSONValue
 import ai.opencode.server.model.OpenCodeToolCall
 import org.junit.Assert.*
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import org.junit.Test
 import java.time.Instant
 
@@ -12,6 +20,26 @@ class ActivityReportTests {
         input = OpenCodeJSONValue.Object(mapOf("owner" to "alice","repo" to "android","workflow_id" to "app.yml").mapValues { OpenCodeJSONValue.Str(it.value) }),
         output = listOf(result), metadata = emptyMap(), startedAt = Instant.EPOCH, completedAt = Instant.ofEpochMilli(275),
     )
+    @Test fun patchRecoveryConflictIsNotReportedAsRestored() {
+        val report = ActivityReports.report(runCall(
+            """{"state":"conflict","restored":[],"conflicts":["main.kt"]}""",
+        ).copy(name = "file_recovery"))
+        assertTrue(report.failed)
+        assertEquals("Conflito de revisão", report.state)
+        assertTrue(report.facts.contains("1 conflito(s)"))
+    }
+    @Test fun acceptedObservationShowsTheRunLinkAndWaitingState() {
+        val url = "https://github.com/alice/android/actions/runs/123"
+        val report = ActivityReports.report(runCall("Monitoring GitHub Actions ($url) in the background.").copy(
+            name = "android_device_github_action_wait",
+            input = OpenCodeJSONValue.Object(mapOf("url" to OpenCodeJSONValue.Str(url))),
+            metadata = mapOf("androidWait" to OpenCodeJSONValue.Str("github_action_wait"),
+                "jobID" to OpenCodeJSONValue.Str("aw123")),
+        ))
+        assertEquals("Monitoring started", report.state)
+        assertEquals(url, report.link)
+        assertFalse(report.failed)
+    }
     @Test fun evidenceRequiresAllSteps() {
         val report = ActivityReports.report(runCall("""{"steps":[{"id":"build","state":"failed","exit":7},{"id":"test","state":"pending","ready":false}],"checksPassed":true}""").copy(name="task_checks"))
         assertTrue(report.failed)
@@ -31,6 +59,102 @@ class ActivityReportTests {
         assertNotNull(snapshot.warning)
         assertTrue(ActivityReports.report(runCall(snapshot.result)).failed)
     }
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test fun jobWarningDoesNotEndWaitAndJobsArePaginated() = runTest {
+        val link = "https://github.com/alice/android/actions/runs/123"
+        val fetched = mutableListOf<String>()
+        var runReads = 0
+        val monitor = GitHubRunMonitor(backgroundScope) { path ->
+            fetched += path
+            when {
+                "/jobs?" !in path -> {
+                    runReads++
+                    val status = if (runReads == 1) "in_progress" else "completed"
+                    val conclusion = if (runReads == 1) "null" else "\"success\""
+                    """{"id":123,"repository":{"full_name":"alice/android"},"status":"$status","conclusion":$conclusion}"""
+                }
+                runReads == 1 -> throw RunReadException("Rate limited", 30_000)
+                path.endsWith("page=1") -> (1..25).joinToString(
+                    prefix = """{"total_count":26,"jobs":[""", postfix = "]}",
+                ) { """{"run_id":123,"id":$it,"name":"Job $it"}""" }
+                else -> """{"total_count":26,"jobs":[{"run_id":123,"id":26,"name":"Job 26"}]}"""
+            }
+        }
+        val outcome = async { monitor.await(link) }
+        runCurrent()
+        assertTrue(monitor.watches.value.getValue(link).active)
+        assertNotNull(monitor.watches.value.getValue(link).warning)
+        advanceTimeBy(29_000)
+        assertEquals(1, runReads)
+        advanceTimeBy(1_000)
+        runCurrent()
+        val result = outcome.await().snapshot!!
+        assertTrue(result.finished)
+        assertNull(result.warning)
+        assertTrue(result.result.contains("Job 26"))
+        assertTrue(fetched.any { it.endsWith("page=2") })
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test fun completedWorkflowRetriesTemporaryJobFailureBeforeDelivering() = runTest {
+        val link = "https://github.com/alice/android/actions/runs/123"
+        var jobReads = 0
+        val monitor = GitHubRunMonitor(backgroundScope) { path ->
+            if ("/jobs?" !in path) {
+                """{"id":123,"repository":{"full_name":"alice/android"},"status":"completed","conclusion":"failure"}"""
+            } else {
+                jobReads++
+                if (jobReads == 1) throw RunReadException("Rate limited", 45_000)
+                """{"total_count":1,"jobs":[{"run_id":123,"id":1,"name":"Kotlin","conclusion":"failure"}]}"""
+            }
+        }
+        val outcome = async { monitor.await(link) }
+        runCurrent()
+        assertTrue(monitor.watches.value.getValue(link).active)
+        advanceTimeBy(44_999)
+        assertEquals(1, jobReads)
+        assertFalse(outcome.isCompleted)
+        advanceTimeBy(1)
+        runCurrent()
+        val snapshot = outcome.await().snapshot!!
+        assertTrue(snapshot.finished)
+        assertTrue(snapshot.result.contains("Kotlin"))
+        assertNull(snapshot.warning)
+    }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test fun longWorkflowRemainsAttachedAndStablePollsBackOff() = runTest {
+        val link = "https://github.com/alice/android/actions/runs/123"
+        val reads = mutableListOf<Long>()
+        val monitor = GitHubRunMonitor(backgroundScope) { path ->
+            if ("/jobs?" in path) """{"total_count":0,"jobs":[]}"""
+            else {
+                reads.add(testScheduler.currentTime)
+                if (testScheduler.currentTime >= 12 * 60_000L) {
+                    """{"id":123,"repository":{"full_name":"alice/android"},"status":"completed","conclusion":"success"}"""
+                } else """{"id":123,"repository":{"full_name":"alice/android"},"status":"in_progress"}"""
+            }
+        }
+        val outcome = async { monitor.await(link) }
+        advanceTimeBy(10 * 60_000L)
+        assertTrue(monitor.watches.value.getValue(link).active)
+        assertFalse(outcome.isCompleted)
+        assertEquals(listOf(0L, 15_000L, 45_000L, 105_000L, 225_000L), reads.take(5))
+        advanceTimeBy(4 * 60_000L)
+        assertTrue(outcome.await().snapshot!!.finished)
+        assertTrue(reads.size < 12)
+    }
+
+    @Test fun missingToolStatusAndMissingExitAreNotCompleted() {
+        assertEquals(OpenCodeToolCall.Status.Unknown, OpenCodeToolCall.Status.tool(null))
+        assertEquals(OpenCodeToolCall.Status.Unknown, OpenCodeToolCall.Status.tool("future-status"))
+        assertEquals(OpenCodeToolCall.Status.Waiting, OpenCodeToolCall.Status.tool("queued"))
+        assertEquals(OpenCodeToolCall.Status.Unverified, OpenCodeToolCall.Status.shell("exited", null))
+        assertEquals(OpenCodeToolCall.Status.Interrupted, OpenCodeToolCall.Status.shell("killed", null))
+        val unknown = runCall("").copy(name = "read", status = OpenCodeToolCall.Status.Unknown)
+        assertEquals("Estado desconhecido", ActivityReports.report(unknown).state)
+    }
+
     @Test fun capturedGitHubExecution() {
         val dir = System.getenv("OC_CAPTURE_RUN") ?: return org.junit.Assume.assumeTrue("Set OC_CAPTURE_RUN to directory with run.json and jobs.json",false)
         val raw = java.io.File(dir,"run.json").readText()
@@ -43,7 +167,9 @@ class ActivityReportTests {
         assertNull(snapshot.warning)
         val report = ActivityReports.report(runCall(snapshot.result))
         assertEquals("Concluído",report.state)
-        assertTrue(report.facts.any { "publish" in it })
+        val name = kotlinx.serialization.json.Json.parseToJsonElement(java.io.File(dir, "jobs.json").readText())
+            .jsonObject.getValue("jobs").jsonArray.first().jsonObject.getValue("name").jsonPrimitive.content
+        assertTrue(report.facts.any { name in it })
     }
     @Test fun dispatchIsNotSuccess() {
         val report = ActivityReports.report(runCall("Workflow dispatched successfully"))

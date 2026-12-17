@@ -4,10 +4,11 @@ import ai.opencode.core.dependencies.DependencyKey
 import java.util.UUID
 
 /**
- * The sessions on screen, which the event stream must never shed deltas for ([EventBatcher]). Each
- * window's Home publishes its own set under its own id, so with several windows a session counts
- * while any window shows it. A window that closes without clearing its set only keeps those
- * sessions whole, never the other way round.
+ * The sessions on screen. Other sessions' streaming and tool-input deltas are withheld by
+ * [EventBatcher] (starts, ends and non-delta tool lifecycle events still pass), while deltas for
+ * a focused session are never shed. Each window's Home publishes its own set under its own id, so
+ * with several windows a session counts while any window shows it. A window that closes without
+ * clearing its set only keeps those sessions whole, never the other way round.
  */
 class EventStreamFocusClient(
     val publish: (owner: UUID, sessionIDs: Set<String>) -> Unit,

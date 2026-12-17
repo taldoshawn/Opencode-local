@@ -18,7 +18,7 @@ class LocalDeviceService : Service() {
         getSystemService(NotificationManager::class.java).createNotificationChannel(NotificationChannel("local-device", getString(ai.opencode.app.R.string.local_device_channel), NotificationManager.IMPORTANCE_LOW))
         val open = PendingIntent.getActivity(this, 4, Intent(this, LocalSettingsActivity::class.java).putExtra("localPage", 3), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val stop = PendingIntent.getService(this, 5, Intent(this, LocalDeviceService::class.java).setAction(STOP), PendingIntent.FLAG_IMMUTABLE)
-        startForeground(4202, Notification.Builder(this, "local-device").setSmallIcon(android.R.drawable.stat_notify_sync).setContentTitle(getString(ai.opencode.app.R.string.local_device_channel))
+        startForeground(4202, Notification.Builder(this, "local-device").setSmallIcon(ai.opencode.app.R.drawable.ic_notification).setContentTitle(getString(ai.opencode.app.R.string.local_device_channel))
             .setContentText(getString(ai.opencode.app.R.string.local_device_notification)).setContentIntent(open).setOngoing(true)
             .addAction(Notification.Action.Builder(null, getString(ai.opencode.app.R.string.app_local_disconnect), stop).build()).build())
         port = getSharedPreferences("standalone-device-tools", MODE_PRIVATE).getInt("port", 0)

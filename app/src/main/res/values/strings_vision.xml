@@ -1,0 +1,21 @@
+<resources>
+    <string name="vision_title">Screen vision</string>
+    <string name="vision_privacy">Screen reading is opt-in for the selected conversation. Accessibility text may be sent to its provider when the agent reads the screen. Capture requires Android consent. Image sharing requires separate permission. Protected screens may be unavailable. Editable fields are excluded.</string>
+    <string name="vision_active">Screen vision active</string>
+    <string name="vision_idle">Screen vision stopped</string>
+    <string name="vision_stop">Stop screen vision</string>
+    <string name="vision_denied">Screen capture was not authorized.</string>
+    <string name="vision_external">Allow the selected conversation to send screen images to its model provider</string>
+    <string name="vision_capture">Authorize screen capture</string>
+    <string name="vision_accessibility">Authorize accessibility text</string>
+    <string name="vision_floating">Open floating conversation</string>
+    <string name="vision_region">Select screen region</string>
+    <string name="vision_auto">Automatic</string>
+    <string name="vision_once">Single capture</string>
+    <string name="vision_continuous">Continuous vision</string>
+    <string name="vision_text">Text only</string>
+    <string name="vision_detailed">Detailed vision</string>
+    <string name="vision_message">Message</string>
+    <string name="vision_send">Send</string>
+    <string name="vision_history">Keep up to four captures in memory until stopped</string>
+</resources>

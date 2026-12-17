@@ -10,6 +10,8 @@ val appLanguages = listOf(
     "sv", "tg", "th", "tk", "tr", "uk", "uz", "vi", "zh-rCN", "zh-rTW",
 )
 
+val localPreview = providers.gradleProperty("standaloneLocalPreview").map(String::toBoolean).getOrElse(false)
+
 android {
     namespace = "ai.opencode.app"
     testBuildType = providers.gradleProperty("standaloneTestBuildType").getOrElse("debug")
@@ -27,10 +29,20 @@ android {
     }
     packaging { jniLibs { useLegacyPackaging = true; keepDebugSymbols += "**/*.so" } }
     // The release bundle is built unsigned; release.yml signs it with the Play upload key.
-    signingConfigs.getByName("debug") { storeFile = rootProject.file(".local/debug.keystore") }
+    signingConfigs.getByName("debug") {
+        storeFile = rootProject.file(".local/debug.keystore")
+        if (localPreview) {
+            val previewStore = providers.environmentVariable("OC_PREVIEW_KEYSTORE").orNull
+                ?.let(rootProject::file) ?: rootProject.file(".local/opencode-preview.keystore")
+            storeFile = previewStore
+            providers.environmentVariable("OC_PREVIEW_STORE_PASSWORD").orNull?.let { storePassword = it }
+            providers.environmentVariable("OC_PREVIEW_KEY_PASSWORD").orNull?.let { keyPassword = it }
+            providers.environmentVariable("OC_PREVIEW_KEY_ALIAS").orNull?.let { keyAlias = it }
+        }
+    }
     buildTypes {
         debug {
-            applicationIdSuffix = ".recovery"
+            applicationIdSuffix = if (localPreview) ".harness" else ".recovery"
         }
         release {
             // R8 is what makes Compose fast in release: it strips the debug-only paths, inlines
@@ -51,7 +63,7 @@ android {
         create("optimized") {
             initWith(getByName("release"))
             matchingFallbacks += "release"
-            applicationIdSuffix = ".recovery"
+            applicationIdSuffix = if (localPreview) ".harness" else ".recovery"
             signingConfig = signingConfigs.getByName("debug")
             isDebuggable = false
             isProfileable = true
@@ -70,6 +82,7 @@ android {
 }
 
 dependencies {
+    implementation(libs.mlkit.text)
     testImplementation(libs.conscrypt.jvm)
     testImplementation(libs.okhttp.mockwebserver)
     androidTestImplementation(libs.androidx.test.junit)

@@ -214,4 +214,8 @@
     <string name="composer_model_list_full_description">Tela inteira</string>
     <string name="composer_model_list_half_description">Meia tela</string>
     <string name="composer_model_favorite_description">Favoritar</string>
+    <string name="composer_harness_effort_label">Esforço de execução local</string>
+    <string name="composer_harness_effort_light">Local · Leve</string>
+    <string name="composer_harness_effort_standard">Local · Padrão</string>
+    <string name="composer_harness_effort_thorough">Local · Completo</string>
 </resources>

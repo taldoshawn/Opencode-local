@@ -239,10 +239,10 @@ private val resetsAtField = Regex("\"resetsAt\"\\s*:\\s*\"([^\"]+)\"")
 /** When a usage limit comes back: the retry delay from when the step failed, or the `resetsAt` Console names for a budget. */
 private fun limitResetAt(error: ErrorPayload, time: MessageTimePayload?): Instant? {
     when (error.type) {
-        "provider.free-limit", "provider.go-limit" -> {
+        "provider.free-limit", "provider.go-limit", "provider.quota", "provider.rate-limit" -> {
             val delay = error.retryAfterMs ?: return null
             val base = time?.completed ?: time?.created ?: return null
-            if (delay < 0 || delay > MAX_RETRY_AFTER_MS) return null
+            if (!delay.isFinite() || delay < 0 || delay > MAX_RETRY_AFTER_MS) return null
             return instantFromMillis(base + delay)
         }
         "provider.budget-limit", "provider.model-budget-limit" -> {
@@ -632,6 +632,18 @@ internal fun syntheticNotice(id: String, description: String?, metadata: Map<Str
     val text = description?.trimmedWhitespace()?.nonEmpty ?: return null
     val source = metadata?.get("source")?.string
     val state = metadata?.get("state")?.string
+    if (source == "android_wait") {
+        val observed = metadata["operationState"]?.string
+        val (label, failed) = when (observed) {
+            "success", "done" -> R.string.server_notice_observation_finished to false
+            "failed", "failure", "error", "timed_out", "startup_failure" -> R.string.server_notice_observation_failed to true
+            "action_required" -> R.string.server_notice_observation_action_required to false
+            "cancelled", "denied", "interrupted" -> R.string.server_notice_observation_interrupted to false
+            "waiting" -> R.string.server_notice_observation_waiting to false
+            else -> R.string.server_notice_observation_unverified to false
+        }
+        return OpenCodeTranscriptItem.Notice(id, "${localized(label)} · $text", isError = failed)
+    }
     // Like desktop, a shell that completed but exited non-zero or timed out failed.
     val exitedNonZero = (metadata?.get("exit") as? OpenCodeJSONValue.Number)?.let { it.value != 0.0 } ?: false
     val failed = state == "error" ||

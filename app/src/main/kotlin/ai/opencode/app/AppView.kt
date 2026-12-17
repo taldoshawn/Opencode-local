@@ -188,10 +188,11 @@ fun AppView(store: StoreOf<AppFeature.State, AppFeature.Action>) {
                 Box(covered) {
                     // The app's one media root: the fullscreen viewer covers the whole Home.
                     val localContext = androidx.compose.ui.platform.LocalContext.current
+                    val runMonitor = androidx.compose.runtime.remember {
+                        ai.opencode.core.dependencies.dependency(ai.opencode.app.local.LocalGithubRuns)
+                    }
                     androidx.compose.runtime.CompositionLocalProvider(
-                        ai.opencode.feature.transcript.rows.LocalRunReader provides androidx.compose.runtime.remember(localContext) {
-                            ai.opencode.app.local.GithubRunReader(ai.opencode.app.local.LocalDeviceSettings(localContext).files)::read
-                        },
+                        ai.opencode.feature.transcript.rows.LocalRunMonitor provides runMonitor,
                         ai.opencode.feature.composer.LocalAgentManagerAction provides {
                             localContext.startActivity(android.content.Intent(localContext, ai.opencode.app.local.LocalAgentsActivity::class.java))
                         },

@@ -10,6 +10,7 @@
 <string name="local_apklint_done">Completed</string>
 <string name="local_apklint_denied">Upload denied</string>
 <string name="local_apklint_interrupted">Interrupted; request a new task to retry</string>
+<string name="local_task_interrupted">Interrupted by app restart</string>
 <string name="local_apklint_failed">Failed; original files preserved</string>
 <string name="local_apklint_consent">Send %1$s (%2$d bytes) to Toolvito servers? SHA-256: %3$s. Confirm you own or may inspect this APK. See https://toolvito.com/terms-of-use/</string>
 <string name="local_apklint_allow">Authorize this upload</string>

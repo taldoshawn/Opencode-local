@@ -14,6 +14,7 @@ import ai.opencode.feature.session.SessionFeature.State
 import ai.opencode.feature.composer.ComposerAutocompleteState
 import ai.opencode.feature.composer.modelpicker.ModelLevelScale
 import ai.opencode.server.OpenCodeClientError
+import ai.opencode.server.model.HarnessEffort
 import ai.opencode.server.model.OpenCodeModel
 import ai.opencode.server.model.OpenCodeModelRef
 import ai.opencode.server.model.model
@@ -87,26 +88,42 @@ internal fun SessionFeature.reduceModelsAndFamily(state: State, action: Action):
         val variant = state.currentModel?.variant?.takeIf { it in model.variants }
         val ref = model.ref(variant)
         if (ref != state.currentModel) haptics.play(Haptic.selection)
-        Reduced(pick(ref, state).copy(activePicker = null))
+        Reduced(pick(ref, state).copy(activePicker = null), updateHarnessEffort(state, model, variant))
     }
 
-    is Action.ModelPickedWithLevel -> Reduced(pickWithLevel(action.model, action.level, action.ticked, state))
+    is Action.ModelPickedWithLevel -> Reduced(
+        pickWithLevel(action.model, action.level, action.ticked, state),
+        updateHarnessEffort(state, action.model, action.level),
+    )
 
     is Action.ModelLevelPicked -> {
         val picker = state.activePicker
-        Reduced(pickWithLevel(action.model, action.level, ticked = false, state).copy(activePicker = picker))
+        Reduced(
+            pickWithLevel(action.model, action.level, ticked = false, state).copy(activePicker = picker),
+            updateHarnessEffort(state, action.model, action.level),
+        )
     }
 
-    is Action.ModelRowLevelChanged -> Reduced(modelRowLevelChanged(action.model, action.level, state))
+    is Action.ModelRowLevelChanged -> Reduced(
+        modelRowLevelChanged(action.model, action.level, state),
+        if (state.currentModel?.let(action.model::matches) == true || action.level?.startsWith("harness:") == true) {
+            updateHarnessEffort(state, action.model, action.level)
+        } else Effect.none(),
+    )
 
     is Action.VariantPicked -> {
         // The same model at another reasoning effort; the picker stays open.
         val current = state.currentModel
-        if (current == null || current.variant == action.variant) {
+        val model = state.currentModelInfo
+        if (current == null || current.variant == action.variant ||
+            (model != null && action.variant != null && action.variant !in model.variants)) {
             Reduced(state)
         } else {
             haptics.play(Haptic.selection)
-            Reduced(pick(OpenCodeModelRef(current.id, current.providerID, action.variant), state))
+            Reduced(
+                pick(OpenCodeModelRef(current.id, current.providerID, action.variant), state),
+                if (model == null) Effect.none() else updateHarnessEffort(state, model, action.variant),
+            )
         }
     }
 
@@ -227,6 +244,23 @@ internal fun SessionFeature.reduceModelsAndFamily(state: State, action: Action):
     Action.AgentsRequested, Action.AgentsChanged, is Action.AgentsResponse, is Action.AgentPicked, is Action.AgentApplied -> reduceAgents(state, action)
 
     else -> null
+}
+
+private fun updateHarnessEffort(state: State, model: OpenCodeModel, level: String?): Effect<Action> {
+    val local = SessionTools.local?.takeIf { it.accepts(state.server) } ?: return Effect.none()
+    val native = ModelLevelScale(model.variants).variants
+    val effort = if (level?.startsWith("harness:") == true && native.isEmpty()) {
+        HarnessEffort.fromID(level.removePrefix("harness:")) ?: return Effect.none()
+    } else if (native.isNotEmpty()) {
+        when (level) {
+            null, "default" -> HarnessEffort.Standard
+            !in native -> return Effect.none()
+            "high", "xhigh", "max", "ultra" -> HarnessEffort.Thorough
+            "none", "minimal", "low" -> HarnessEffort.Light
+            else -> HarnessEffort.Standard
+        }
+    } else return Effect.none()
+    return Effect.run { local.setHarnessEffort(state.session?.id, effort) }
 }
 
 /** Picks [model] at [explicitLevel]; remembers the level and the model as recent. */

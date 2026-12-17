@@ -27,8 +27,9 @@ import org.junit.Test
 import kotlin.time.Duration.Companion.seconds
 
 /**
- * A slow main thread under heavy delta load across sessions. The stream sheds what's off screen
- * instead of overflowing, and an overflow after a quiet stretch reconnects at the shortest wait.
+ * A slow main thread under heavy delta load across sessions. Hidden streaming stays off the
+ * channel instead of overflowing it, and an overflow after a quiet stretch reconnects at the
+ * shortest wait.
  */
 class EventStreamPressureTests {
     @get:Rule val isolation = TestIsolationRule()
@@ -58,9 +59,9 @@ class EventStreamPressureTests {
     private fun content(sessionID: String, vararg events: OpenCodeLiveContentEvent) =
         OpenCodeServerEvent.ContentBatch(sessionID, events.toList())
 
-    @Test fun pressureShedsOffScreenDeltasAndKeepsTheStreamConnected() = runTest {
+    @Test fun offScreenStreamingStaysOffTheStoreWithoutOverflowing() = runTest {
         // Nothing drains the stream until the store subscribes, as when the main thread is busy.
-        // Eight slots; without shedding this sequence needs 14.
+        // Eight slots; the hidden session's deltas must not fill them.
         val slots = EightSlots()
         val batcher = EventBatcher(
             scope = backgroundScope,
@@ -77,7 +78,7 @@ class EventStreamPressureTests {
         batch("ses_open", OpenCodeLiveContentEvent.TextDelta("msg_open", 0, "Hel"))
         batch("ses_other", OpenCodeLiveContentEvent.TextDelta("msg_other", 0, "a"))
         batcher.receive(OpenCodeServerEvent.ExecutionStarted("ses_other"))
-        // Half the buffer is waiting: the other session's deltas go.
+        // The other session's deltas and tool input stay off the channel; its boundaries still pass.
         batch("ses_other", OpenCodeLiveContentEvent.TextDelta("msg_other", 0, "b"))
         batch("ses_open", OpenCodeLiveContentEvent.TextDelta("msg_open", 0, "lo"))
         for (delta in listOf("c", "d", "e", "f", "g", "h")) {
@@ -105,7 +106,7 @@ class EventStreamPressureTests {
             it.copy(hasConnected = true, isEventStreamLive = true)
         }
         store.receive(HomeConnectionFeature.Action.ServerEvent(content("ses_open", OpenCodeLiveContentEvent.TextDelta("msg_open", 0, "Hel"))))
-        store.receive(HomeConnectionFeature.Action.ServerEvent(content("ses_other", OpenCodeLiveContentEvent.TextDelta("msg_other", 0, "a"))))
+        // The hidden session's streaming deltas are never emitted; its durable boundaries are.
         store.receive(HomeConnectionFeature.Action.ServerEvent(OpenCodeServerEvent.ExecutionStarted("ses_other")))
         store.receive(HomeConnectionFeature.Action.ServerEvent(content("ses_open", OpenCodeLiveContentEvent.TextDelta("msg_open", 0, "lo"))))
         store.receive(HomeConnectionFeature.Action.ServerEvent(content("ses_other", OpenCodeLiveContentEvent.TextEnded("msg_other", 0, "abcdefghi"))))
@@ -115,14 +116,14 @@ class EventStreamPressureTests {
         store.skipInFlightEffects()
     }
 
-    @Test fun withoutPressureNothingIsShed() = runTest {
+    @Test fun withoutPressureAFocusedDeltaIsEmitted() = runTest {
         val slots = EightSlots()
         val batcher = EventBatcher(
             scope = backgroundScope,
             emit = slots::emit,
             clock = TestClock(),
             capacity = 8,
-            isFocused = { false },
+            isFocused = { true },
         )
         val delta = content("ses_other", OpenCodeLiveContentEvent.TextDelta("m", 0, "x"))
         batcher.receive(delta)

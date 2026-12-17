@@ -1,4 +1,5 @@
 import {createHash} from "node:crypto"
+import {currentEffort} from "./effort"
 
 // Lexical inspection of an already authorized page. Never reads a second path.
 export function inspect(page: {content:string,offset:number,next?:number}, query:string) {
@@ -26,18 +27,49 @@ export function inspect(page: {content:string,offset:number,next?:number}, query
     ...(page.next ? ["Continue com offset="+page.next] : [])].join("\n")
 }
 
-const attempts = new Map<string,{key:string,count:number,until:number}>()
-export function attempt(session:string, name:string, args:unknown, mode = process.env.OC_STRATEGY) {
-  const key = createHash("sha256").update(name).update(JSON.stringify(args) ?? "").digest("hex")
-  const previous = attempts.get(session)
-  const now = Date.now()
-  const count = previous?.key===key && previous.until>now ? previous.count : 0
-  return {
-    blocked: count >= (mode==="Max" ? 2 : mode==="Fast" ? 4 : 3),
-    fail() {
-      if (attempts.size>=256) attempts.delete(attempts.keys().next().value!)
-      attempts.set(session,{key,count:count+1,until:Date.now()+60000})
-    },
-    pass() { attempts.delete(session) }
+type Failure = { session: string, count: number, until: number, kind: string }
+const failures = new Map<string, Failure>()
+const limit = 512
+const ttl = 60_000
+
+function normalize(_key: string, value: unknown) {
+  if (value === null || typeof value !== "object" || Array.isArray(value)) return value
+  return Object.fromEntries(Object.entries(value).sort(([left], [right]) => left < right ? -1 : left > right ? 1 : 0))
+}
+
+export function attempt(session: string, name: string, args: unknown, mode = process.env.OC_STRATEGY, now = Date.now) {
+  const operation = name === "shell" && args !== null && typeof args === "object" && !Array.isArray(args)
+    ? Object.fromEntries(Object.entries(args).filter(([key]) => key !== "description"))
+    : args
+  const key = createHash("sha256").update(JSON.stringify([session, name, operation], normalize)).digest("hex")
+  const effort = currentEffort(mode, session)
+  const threshold = effort === "thorough" ? 2 : effort === "light" ? 4 : 3
+  function active() {
+    const failure = failures.get(key)
+    if (failure && failure.until > now()) return failure
+    failures.delete(key)
   }
+  const previous = active()
+  return {
+    blocked: (previous?.count ?? 0) >= threshold,
+    kind: previous?.kind,
+    count: previous?.count ?? 0,
+    retryAfterMs: Math.max(0, (previous?.until ?? 0) - now()),
+    fail(kind = "tool") {
+      const count = (active()?.count ?? 0) + 1
+      failures.delete(key)
+      const time = now()
+      for (const [expired, failure] of failures) {
+        if (failure.until <= time) failures.delete(expired)
+      }
+      failures.set(key, { session, count, until: time + ttl, kind })
+      if (failures.size > limit) failures.delete(failures.keys().next().value!)
+    },
+    pass() { failures.delete(key) },
+  }
+}
+
+
+export function progress(session: string) {
+  for (const [key, failure] of failures) if (failure.session === session) failures.delete(key)
 }

@@ -1,28 +1,16 @@
 package ai.opencode.app.local
 
 import java.net.InetAddress
-import java.security.MessageDigest
 import java.util.Base64
 
-/** Port of instalar-termux's PATTERNS and warp-cli adapter; no installer or shell evaluation. */
+/** Port of instalar-termux's warp-cli adapter; no installer or shell evaluation. */
 object InstallerWarpPolicy {
-    enum class ErrorKind { Quota, RateLimit, Ignore, Other }
-    private val noop = Regex("compaction|context length exceeded|context_length_exceeded|maximum context|model not found|invalid model|ProviderModelNotFound|content filter|content policy|content_policy", RegexOption.IGNORE_CASE)
-    private val rate = Regex("rate limit|rate_limit_exceeded|too many requests|status(Code)?[=: ]*429|HTTP 429", RegexOption.IGNORE_CASE)
-    private val quota = Regex("free usage limit|free usage|used today.?s free messages|free messages.*reset|quota.?exceeded|quota (exceeded|reached|exhausted)|usage limit|out of usage|insufficient credits|payment required|ip (is )?blocked|blocked ip|403.*region|region.*403|free models work in opencode|subscribe to opencode go|opencode\\.ai/go|FreeUsageLimitError|daily (free )?(message|usage) limit", RegexOption.IGNORE_CASE)
-    fun classify(error: String, status: Int? = null): ErrorKind = when {
-        noop.containsMatchIn(error.take(16384)) -> ErrorKind.Ignore
-        quota.containsMatchIn(error.take(16384)) -> ErrorKind.Quota
-        status == 429 || rate.containsMatchIn(error.take(16384)) -> ErrorKind.RateLimit
-        else -> ErrorKind.Other
-    }
     val endpoints = listOf("188.114.97.1:2408", "188.114.96.1:2408", "188.114.99.1:2408", "188.114.98.1:2408", "162.159.195.1:2408", "162.159.192.1:2408", "engage.cloudflareclient.com:2408")
     fun networkKey(ip: String): String {
         require(ip.length <= 64 && ip.matches(Regex("[0-9a-fA-F:.]+")))
         val bytes = InetAddress.getByName(ip).address
         return bytes.take(if (bytes.size == 16) 8 else bytes.size).joinToString("") { "%02x".format(it) }
     }
-    fun recoveryMessageId(event: String): String = "msg_warp_" + MessageDigest.getInstance("SHA-256").digest(event.toByteArray()).take(16).joinToString("") { "%02x".format(it) }
     /** WireGuard data only: never import PostUp, commands, extra proxy listeners, or arbitrary config sections. */
     fun profile(text: String): String {
         require(text.toByteArray().size <= 16384 && '\u0000' !in text)

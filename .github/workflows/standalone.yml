@@ -1,21 +1,42 @@
 name: Standalone ARM64 (manual, no publication)
 on:
   workflow_dispatch:
+  push:
+    branches: [harness-reliability-088]
 permissions:
   contents: read
+concurrency:
+  group: standalone-${{ github.ref }}
+  cancel-in-progress: false
 jobs:
   arm64:
     runs-on: ubuntu-24.04
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
       - uses: actions/setup-go@v5
         with:
           go-version: '1.23.12'
-      - uses: android-actions/setup-android@v3
+      - name: Use runner Android SDK
+        shell: bash
+        run: |
+          sdk_root="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
+          test -n "$sdk_root"
+          test -d "$sdk_root/cmdline-tools"
+          sdkmanager="$sdk_root/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$sdkmanager" ]; then
+            sdkmanager="$(find "$sdk_root/cmdline-tools" -name sdkmanager -type f | sort -V | tail -1)"
+          fi
+          test -x "$sdkmanager"
+          echo "$(dirname "$sdkmanager")" >> "$GITHUB_PATH"
+          echo "ANDROID_HOME=$sdk_root" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$sdk_root" >> "$GITHUB_ENV"
+          "$sdkmanager" --version
       - name: SDK and sources
         shell: bash
         run: |
@@ -49,17 +70,40 @@ jobs:
           export GO_EXECUTABLE="$(command -v go)"
           bash standalone/scripts/build-spake.sh
           python3 standalone/scripts/stage-manifest.py
+          bash standalone/scripts/build-warp.sh arm64-v8a
+          for library in libopencode.so libocpty.so libocspake.so libgit.so librg.so libocwgcf.so libocwireproxy.so; do
+            test -s "app/src/main/jniLibs/arm64-v8a/$library"
+          done
+          python3 standalone/scripts/stage-manifest.py
           cc -shared -fPIC -O2 -Wall -Wextra -Werror standalone/native/pty.c -o work/libocpty-host.so
           python3 standalone/tests/test_pty.py "$PWD/work/libocpty-host.so"
-      - name: Build and unit checks
+      - name: Reclaim generated native build workspace
+        shell: bash
+        run: |
+          df -h "$PWD" "$HOME"
+          du -sh work/* || true
+          # Only fetched source/build directories from the preceding CI steps.
+          # Native runtime libraries and their manifest are staged under app/.
+          rm -rf -- work/engine work/git work/ripgrep work/boringssl work/googletest work/bun
+          df -h "$PWD" "$HOME"
+      - name: Build APK
         run: |
           mkdir -p .local
           keytool -genkeypair -keystore .local/debug.keystore -storepass android -keypass android -alias androiddebugkey -dname 'CN=Android Debug,O=Standalone,C=BR' -keyalg RSA -keysize 2048 -validity 10000
-          ./gradlew :app:assembleDebug :app:testDebugUnitTest :app:lintDebug
+          bash standalone/scripts/gradle-ci.sh :app:assembleDebug
+      - name: Verify the signed ARM64 artifact
+        shell: bash
+        run: |
+          apk=app/build/outputs/apk/debug/app-debug.apk
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose "$apk"
+          "$ANDROID_HOME/build-tools/36.0.0/zipalign" -c -P 16 4 "$apk"
+          python3 standalone/scripts/verify-apk-runtime.py "$apk" | tee app/build/outputs/apk/debug/runtime-verification.txt
+          sha256sum "$apk" > app/build/outputs/apk/debug/SHA256SUMS
       - uses: actions/upload-artifact@v4
         with:
           name: standalone-arm64-review
           path: |
             app/build/outputs/apk/debug/*.apk
-            app/build/reports/tests/
-            app/build/reports/lint-results-debug.html
+            app/build/outputs/apk/debug/SHA256SUMS
+            app/build/outputs/apk/debug/runtime-verification.txt
+          if-no-files-found: error

@@ -1,0 +1,116 @@
+name: Harness checks
+
+on:
+  pull_request:
+    paths:
+      - 'standalone/**'
+      - 'patches/**'
+      - 'app/**'
+      - 'server/**'
+      - 'core/**'
+      - 'feature/**'
+      - 'devtools/**'
+      - 'build-logic/**'
+      - 'gradle/**'
+      - '**.gradle.kts'
+      - '.github/workflows/harness-checks.yml'
+  workflow_dispatch:
+    inputs:
+      scope:
+        description: Validation scope (pull requests always run all jobs)
+        type: choice
+        default: all
+        options: [all, engine]
+  push:
+    branches: [harness-reliability-088]
+
+permissions:
+  contents: read
+concurrency:
+  group: harness-${{ github.ref }}-${{ inputs.scope || 'all' }}
+  cancel-in-progress: false
+
+jobs:
+  host-engine:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch pinned engine and Bun
+        run: |
+          engine_url="$(jq -r .engine.url standalone/SOURCES.lock.json)"
+          engine_commit="$(jq -r .engine.commit standalone/SOURCES.lock.json)"
+          git init work/engine
+          git -C work/engine fetch --depth 1 "$engine_url" "$engine_commit"
+          git -C work/engine checkout --detach FETCH_HEAD
+          bun_version="$(jq -r .bun.version standalone/SOURCES.lock.json)"
+          bun_sha="$(jq -r .bun.hostZipSHA256 standalone/SOURCES.lock.json)"
+          curl --fail --location --retry 2 "https://github.com/oven-sh/bun/releases/download/bun-v${bun_version}/bun-linux-x64.zip" -o work/bun-host.zip
+          (cd work && sha256sum -c <<< "$bun_sha  bun-host.zip" && unzip -oq bun-host.zip)
+      - name: Build and test the engine with a deterministic provider
+        run: |
+          export PATH="$PWD/work/bun-linux-x64:$PATH"
+          export OPENCODE_SOURCE="$PWD/work/engine"
+          export ANDROID_BUN="$(command -v bun)"
+          export ANDROID_ABI=x86_64
+          native_dir="$PWD/app/src/main/jniLibs/$ANDROID_ABI"
+          mkdir -p "$native_dir"
+          bash standalone/scripts/build-engine.sh
+          bun test standalone/tests
+          python3 -m unittest discover -s standalone/tests -p "test_benchmark*.py"
+          python3 standalone/tests/openrouter-refresh.py "$native_dir/libopencode.so"
+          cc -shared -fPIC -O2 -Wall -Wextra -Werror standalone/native/pty.c -o "$native_dir/libocpty.so"
+          python3 standalone/tests/test_pty.py "$native_dir/libocpty.so"
+          for fixture in checks goal_review background edit loop patch rollback intel syntax review permissions checkpoint write_checkpoint shell_environment github_wait_restart apklint_wait_restart wait_cancel wait_revoked wait_reapprove wait_compaction communication provider_quota provider_transient provider_long_wait loop_descriptions loop_repair; do
+            python3 standalone/tests/host-tools.py --native-dir "$native_dir" "$fixture"
+          done
+
+  android-unit:
+    if: github.event_name != 'workflow_dispatch' || inputs.scope != 'engine'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Use runner Android SDK
+        shell: bash
+        run: |
+          sdk_root="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
+          test -n "$sdk_root"
+          test -d "$sdk_root/cmdline-tools"
+          sdkmanager="$sdk_root/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$sdkmanager" ]; then
+            sdkmanager="$(find "$sdk_root/cmdline-tools" -name sdkmanager -type f | sort -V | tail -1)"
+          fi
+          test -x "$sdkmanager"
+          echo "$(dirname "$sdkmanager")" >> "$GITHUB_PATH"
+          echo "ANDROID_HOME=$sdk_root" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$sdk_root" >> "$GITHUB_ENV"
+          "$sdkmanager" --version
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.23.12'
+      - name: Build the JNI fixture for JVM tests
+        run: |
+          git clone --depth 1 --branch android-13.0.0_r1 https://android.googlesource.com/platform/external/boringssl work/boringssl
+          git clone --depth 1 --branch release-1.11.0 https://github.com/google/googletest work/googletest
+          export BORINGSSL_SOURCE="$PWD/work/boringssl" GOOGLETEST_SOURCE="$PWD/work/googletest"
+          export GO_EXECUTABLE="$(command -v go)" SPAKE_HOST_ONLY=1
+          bash standalone/scripts/build-spake.sh
+      - run: sdkmanager 'platforms;android-37.1' 'build-tools;36.0.0'
+      - run: |
+          mkdir -p .local
+          keytool -genkeypair -keystore .local/debug.keystore -storepass android -keypass android -alias androiddebugkey -dname 'CN=Android Debug,O=Standalone,C=BR' -keyalg RSA -keysize 2048 -validity 10000
+          bash standalone/scripts/gradle-ci.sh :server:testDebugUnitTest :feature:composer:testDebugUnitTest :feature:transcript:testDebugUnitTest :feature:session:testDebugUnitTest :feature:drawer:testDebugUnitTest :app:testDebugUnitTest :app:lintDebug
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-unit-results
+          path: |
+            **/build/test-results/testDebugUnitTest/*.xml
+            **/build/reports/tests/testDebugUnitTest/
+          if-no-files-found: ignore

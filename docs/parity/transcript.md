@@ -164,3 +164,5 @@ German stamps writing “08:24” for iOS's “8:24” (`followsTheLocale`).
 ## Android standalone · 0.7 recovery
 
 See [reconstruction status](../CHAT_FEATURES_STATUS.md) for Android-only changes and tests.
+
+Android standalone shows an acknowledged GitHub Actions or APKLint observation as monitoring started and keeps its run link when available. The eventual status comes from the engine's separate observation result.

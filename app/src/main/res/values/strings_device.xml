@@ -59,6 +59,12 @@
     <string name="local_settings_root_unverified">Root not verified</string>
     <string name="local_settings_sessions">Load latest 50 conversations</string>
     <string name="local_settings_export_session">Export conversation JSON</string>
+    <string name="local_settings_import_json">Import conversation from JSON</string>
+    <string name="local_settings_import_markdown">Import conversation from Markdown</string>
+    <string name="local_settings_import_done">Imported %1$s into project %2$s.</string>
+    <string name="local_settings_import_invalid">The file is not a supported UTF-8 conversation.</string>
+    <string name="local_settings_import_size">Choose a file up to 8 MiB.</string>
+    <string name="local_settings_import_duplicate">This conversation has already been imported.</string>
     <string name="local_settings_export_note">Exports contain private messages and tool data. Choose where to save them. This is an official engine transcript export, not a full database backup or automatic migration.</string>
     <string name="local_settings_ready">Ready</string>
     <string name="local_settings_busy">Working…</string>
