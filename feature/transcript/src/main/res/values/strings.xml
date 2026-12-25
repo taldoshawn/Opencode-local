@@ -189,4 +189,12 @@
     <string name="transcript_restore">Exit full screen</string>
     <string name="transcript_like">Helpful reply</string>
     <string name="transcript_dislike">Unhelpful reply</string>
+    <string name="transcript_specialist_review">Review</string>
+    <string name="transcript_specialist_investigator">Investigation</string>
+    <string name="transcript_specialist_programmer">Implementation</string>
+    <string name="transcript_specialist_optimizer">Performance</string>
+    <string name="transcript_specialist_tester">Tests</string>
+    <string name="transcript_specialist_stopped">Stopped</string>
+    <string name="transcript_specialist_input">Waiting for input</string>
+    <string name="transcript_specialist_sent">Delegated</string>
 </resources>

@@ -181,3 +181,4 @@ ToolRows displays compact command summaries and a disclosure for full output. Ma
 ### Android Lab 0.9.8
 
 MarkdownBlockView adds a single web preview action via the host and MarkdownPresentation adds web syntax colors.
+Delegated tools display the role, progress and bounded error or synchronous task preview. Background sessions keep their own result page and stop action.

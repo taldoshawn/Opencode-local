@@ -196,4 +196,12 @@
     <string name="transcript_restore">Sair da tela cheia</string>
     <string name="transcript_like">Resposta útil</string>
     <string name="transcript_dislike">Resposta pouco útil</string>
+    <string name="transcript_specialist_review">Revisão</string>
+    <string name="transcript_specialist_investigator">Investigação</string>
+    <string name="transcript_specialist_programmer">Implementação</string>
+    <string name="transcript_specialist_optimizer">Desempenho</string>
+    <string name="transcript_specialist_tester">Testes</string>
+    <string name="transcript_specialist_stopped">Interrompido</string>
+    <string name="transcript_specialist_input">Aguardando resposta</string>
+    <string name="transcript_specialist_sent">Tarefa delegada</string>
 </resources>

@@ -102,7 +102,7 @@ private val Kind = TranscriptDisclosureState.Kind.Tools
 private fun OpenCodeToolCall.isSubagent(): Boolean = name == "subagent" || name == "task"
 
 private fun OpenCodeToolCall.isRunningOrStreaming(): Boolean =
-    status in setOf(OpenCodeToolCall.Status.Running, OpenCodeToolCall.Status.Streaming, OpenCodeToolCall.Status.Waiting)
+    status == OpenCodeToolCall.Status.Running || status == OpenCodeToolCall.Status.Streaming || status == OpenCodeToolCall.Status.Waiting
 
 // Tool rows
 
@@ -128,9 +128,17 @@ internal fun SubagentToolView(call: OpenCodeToolCall, subagents: Map<String, Tra
     val childID = call.metadata["sessionID"]?.string
     val child = childID?.let { subagents[it] }
     val isKnown = child?.isKnown == true
-    val name = AgentDisplayName.of(child?.agent ?: call.input.obj?.get("agent")?.string) ?: TranscriptNoticeKind.Source.Subagent.title
+    val role = child?.agent ?: call.input.obj?.get("agent")?.string ?: call.input.obj?.get("subagent_type")?.string
+    val name = when (role) {
+        "android-review" -> stringResource(R.string.transcript_specialist_review)
+        "android-investigator" -> stringResource(R.string.transcript_specialist_investigator)
+        "android-programmer" -> stringResource(R.string.transcript_specialist_programmer)
+        "android-optimizer" -> stringResource(R.string.transcript_specialist_optimizer)
+        "android-tester" -> stringResource(R.string.transcript_specialist_tester)
+        else -> AgentDisplayName.of(role) ?: TranscriptNoticeKind.Source.Subagent.title
+    }
     val running = call.isRunningOrStreaming() || child?.isRunning == true
-    val failed = call.status in setOf(OpenCodeToolCall.Status.Error, OpenCodeToolCall.Status.Interrupted)
+    val failed = call.status == OpenCodeToolCall.Status.Error || call.status == OpenCodeToolCall.Status.Interrupted
     val phase = when {
         failed -> AgentGlyphState.Phase.Failed
         running -> if (call.status == OpenCodeToolCall.Status.Streaming || childID == null) AgentGlyphState.Phase.Spawning else AgentGlyphState.Phase.Running
@@ -144,6 +152,15 @@ internal fun SubagentToolView(call: OpenCodeToolCall, subagents: Map<String, Tra
     } else {
         ActivityReports.report(call).state
     }
+    val statusLabel = when {
+        call.status == OpenCodeToolCall.Status.Interrupted -> stringResource(R.string.transcript_specialist_stopped)
+        failed -> failedLabel
+        child?.needsInput == true -> stringResource(R.string.transcript_specialist_input)
+        running -> runningLabel
+        call.name == "subagent" && !isKnown && call.status == OpenCodeToolCall.Status.Completed ->
+            stringResource(R.string.transcript_specialist_sent)
+        else -> completedLabel
+    }
     Row(
         modifier
             .fillMaxWidth()
@@ -154,7 +171,7 @@ internal fun SubagentToolView(call: OpenCodeToolCall, subagents: Map<String, Tra
                 if (childID != null) context.send(TranscriptAction.SubagentTapped(childID))
             }
             .semantics(mergeDescendants = true) {
-                stateDescription = if (failed) failedLabel else if (running) runningLabel else completedLabel
+                stateDescription = statusLabel
             }
             .padding(12.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -168,8 +185,19 @@ internal fun SubagentToolView(call: OpenCodeToolCall, subagents: Map<String, Tra
             (child?.title ?: call.input.obj?.get("description")?.string)?.let {
                 Text(it, style = OpenCodeTextStyles.subheadline, color = colors.secondaryText)
             }
-            if (failed) {
-                Text(failedLabel, style = OpenCodeTextStyles.caption1.copy(fontWeight = FontWeight.Medium), color = colors.danger)
+            Text(
+                statusLabel, style = OpenCodeTextStyles.caption1.copy(fontWeight = FontWeight.Medium),
+                color = if (failed) colors.danger else colors.secondaryText,
+                modifier = Modifier.clearAndSetSemantics {},
+            )
+            val preview = when {
+                failed -> call.error
+                !running && call.name == "task" -> call.output.firstOrNull()
+                else -> null
+            }
+            preview?.take(480)?.trim()?.takeIf { it.isNotEmpty() }?.let {
+                Text(it, style = OpenCodeTextStyles.footnote, color = colors.secondaryText,
+                    maxLines = 3, overflow = TextOverflow.Ellipsis)
             }
         }
         if (isKnown) {
@@ -260,7 +288,7 @@ internal fun InlineToolGroupView(entry: TranscriptEntry, key: String, items: Lis
         base.copy(isRunning = base.isRunning || calls.any { it.isRunningOrStreaming() })
     }
     val elapsed = remember(items) { groupTime(items) }
-    val rows = InlineToolRow.rows(tools)
+    val rows = remember(tools) { InlineToolRow.rows(tools) }
     val thought = rows.singleOrNull()?.takeIf { it.kind is InlineToolRow.Kind.Thought }
     // A lone thought's header is its row, and its group opens with it so it is still open once tools join it.
     val isExpanded = if (thought != null) {
