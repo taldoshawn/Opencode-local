@@ -45,6 +45,12 @@ O modelo principal decide se delega. O perfil permite delegar apenas aos especia
 
 Em Agentes, especifique o modelo por especialista no formato `provedor/modelo` com variante opcional `#variante`. Um campo vazio herda a escolha da sessão. A configuração local fica em `home/.config/opencode/android-models.json`. Antes de especificar outro provedor, confirme que ele pode receber dados do projeto e que os custos são aceitáveis.
 
+### Instruções personalizadas
+
+Em **Agentes → Prompts de sistema integrados**, abra o Orquestrador ou um especialista. O prompt padrão fica visível e separado do complemento editável. Cada complemento é gravado como Markdown em `home/.config/opencode/android-system-prompts/<agente>.md`, até 32 KiB; limpar o complemento e salvar restaura o prompt padrão. O nome lógico do Orquestrador permanece estável mesmo que o nome no motor receba um sufixo. As permissões e cotas não mudam com esses textos.
+
+Na mesma tela, abra o `AGENTS.md` global ou o do projeto atual. Os dois arquivos ficam separados dos complementos por agente. Os textos são disponibilizados ao modelo nas próximas requisições; não inclua credenciais. Atualizações compatíveis do APK preservam esses arquivos privados, mas desinstalar o app ou limpar seus dados os remove. O ZIP de conversas não é backup desses arquivos.
+
 ### Compilação e validação
 
 No Linux x86-64, depois de restaurar as oito bibliotecas originais e antes de montar o APK, execute `bash standalone/local-engine/stage-mobile.sh`. O script verifica os executáveis Bun pelos hashes fixados, reconstrói o motor ARM64 e atualiza o manifesto do diretório de compilação. Use um checkout descartável para essa etapa. O manifesto original versionado identifica as bibliotecas do ZIP de restauração. A compilação do motor é necessária para aplicar as cotas de admissão.

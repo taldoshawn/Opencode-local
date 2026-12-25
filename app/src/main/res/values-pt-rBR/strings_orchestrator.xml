@@ -6,4 +6,13 @@
     <string name="local_role_review">Revisão</string>
     <string name="local_role_models">Modelos do Orquestrador</string>
     <string name="local_role_help">Use provedor/modelo ou provedor/modelo#variante. Deixe vazio para usar o modelo da sessão.</string>
+    <string name="local_role_orchestrator">Orquestrador</string>
+    <string name="local_builtin_prompts">Prompts de sistema integrados</string>
+    <string name="local_builtin_prompt_base">Instruções padrão (somente leitura)</string>
+    <string name="local_builtin_prompt_extra">Suas instruções adicionais</string>
+    <string name="local_builtin_prompt_help">Acrescente instruções separadas para cada agente integrado. O comportamento padrão, as permissões e os limites continuam valendo.</string>
+    <string name="local_builtin_prompt_storage">Salvas em Markdown privado (até 32 KiB por agente). Essas instruções são enviadas ao modelo selecionado. Não adicione credenciais. Atualizações compatíveis preservam os arquivos; limpar os dados do app não.</string>
+    <string name="local_builtin_prompt_reset">Limpar complementos</string>
+    <string name="local_builtin_prompt_applied">Instruções salvas e recarregadas. Valem nas próximas requisições ao modelo.</string>
+    <string name="local_builtin_prompt_saved">Instruções salvas. Serão carregadas quando o motor iniciar ou recarregar.</string>
 </resources>

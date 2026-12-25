@@ -359,6 +359,9 @@ if args.case == 'project_managed':
     rules = base / 'projects' / 'p-fixture'
     rules.mkdir(parents=True)
     (rules / 'AGENTS.md').write_text('RULE_FIXTURE_058')
+    global_rules = base / 'config' / 'opencode'
+    global_rules.mkdir(parents=True, exist_ok=True)
+    (global_rules / 'AGENTS.md').write_text('GLOBAL_RULE_FIXTURE_314')
     skill = hub / 'data' / 'p-fixture' / 'skills' / 'sample'
     skill.mkdir(parents=True)
     (skill / 'enabled').write_text('1')
@@ -592,6 +595,8 @@ try:
         sent = json.dumps(requests,ensure_ascii=False)
         results = [m['content'] for m in requests[-1]['messages'] if m['role'] == 'tool']
         assert 'RULE_FIXTURE_058' in sent and 'SKILL_FIXTURE_067' in sent
+        if not args.codex_bin:
+            assert 'GLOBAL_RULE_FIXTURE_314' in sent
         assert 'CACHE_FIXTURE_883' not in json.dumps(requests[0])
         assert 'resultado correto' in results[0] and 'CACHE_FIXTURE_883' in results[1] and 'SCOPE_OK' in results[2], results
         if args.codex_bin:
@@ -689,6 +694,10 @@ try:
         if args.coordinator_fixture:
             batch = next([m['content'] for m in r['messages'] if m['role'] == 'tool'] for r in requests
                          if len([m for m in r['messages'] if m['role'] == 'tool']) == 5)
+            assert any('ANDROID_COORDINATOR_SUPPLEMENT_123' in str(m.get('content'))
+                       for r in requests if r not in child_requests for m in r.get('messages', []) if m.get('role') == 'system')
+            assert any('ANDROID_REVIEW_SUPPLEMENT_456' in str(m.get('content'))
+                       for r in child_requests for m in r.get('messages', []) if m.get('role') == 'system')
             assert rendered.count('FIXTURE_INDEPENDENT_FINDING') >= 2
             assert 'Memory critical' in batch[0]
             assert all('working in the background' in batch[i] for i in [1, 3])

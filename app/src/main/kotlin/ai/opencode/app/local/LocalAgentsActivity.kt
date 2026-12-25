@@ -30,6 +30,7 @@ class LocalAgentsActivity : ComponentActivity() {
     private var agents by mutableStateOf<List<LocalAgentFiles.Agent>>(emptyList())
     private var editing by mutableStateOf<LocalAgentFiles.Agent?>(null)
     private var error by mutableStateOf("")
+    private var notice by mutableStateOf("")
     private var busy by mutableStateOf(false)
     private var deleting by mutableStateOf<LocalAgentFiles.Agent?>(null)
     private val roles = mapOf(
@@ -41,6 +42,30 @@ class LocalAgentsActivity : ComponentActivity() {
     )
     private var modelFile by mutableStateOf<LocalFiles.TextFile?>(null)
     private var models by mutableStateOf<Map<String, String>>(emptyMap())
+    private val promptRoles = linkedMapOf(LocalAgentFiles.COORDINATOR_ROLE to R.string.local_role_orchestrator).apply { putAll(roles) }
+    private var promptEditing by mutableStateOf<LocalAgentFiles.PromptEdit?>(null)
+    private var promptDraft by mutableStateOf("")
+
+    private fun editPrompt(role: String) = operation {
+        val edit = withContext(Dispatchers.IO) { files.readBuiltInPrompt(role) }
+        promptDraft = edit.document.text
+        promptEditing = edit
+    }
+
+    private fun savePrompt(edit: LocalAgentFiles.PromptEdit) = operation {
+        val text = promptDraft
+        withContext(Dispatchers.IO) { files.saveBuiltInPrompt(edit, text) }
+        promptEditing = null
+        promptDraft = ""
+        val reloaded = try { dependency(LocalEngineClient).reload() }
+            catch (e: CancellationException) { throw e }
+            catch (_: Exception) { false }
+        notice = getString(if (reloaded) R.string.local_builtin_prompt_applied else R.string.local_builtin_prompt_saved)
+    }
+
+    private fun openInstructions(path: String) {
+        startActivity(Intent(this, LocalSettingsActivity::class.java).putExtra("editPath", path))
+    }
 
     private fun editModels() = operation {
         val document = withContext(Dispatchers.IO) { device.files.read(files.modelsPath) }
@@ -73,7 +98,7 @@ class LocalAgentsActivity : ComponentActivity() {
     )
     private fun operation(action: suspend () -> Unit) {
         if (busy) return
-        busy = true; error = ""
+        busy = true; error = ""; notice = ""
         lifecycleScope.launch { try { action(); refresh() } catch (e: CancellationException) { throw e } catch (e: Exception) { error = e.message.orEmpty().take(500) } finally { busy = false } }
     }
     private suspend fun refresh() { agents = withContext(Dispatchers.IO) { files.listMetadata() } }
@@ -87,7 +112,13 @@ class LocalAgentsActivity : ComponentActivity() {
     @OptIn(ExperimentalMaterial3Api::class)
     @Composable private fun Content() {
         val list = rememberLazyListState(); val scroll = rememberOpenCodeLargeTopBarScrollBehavior(list)
-        fun back() { if (modelFile != null) modelFile = null else if (editing != null) editing = null else finish() }
+        fun back() {
+            if (busy) return
+            if (promptEditing != null) { promptEditing = null; promptDraft = "" }
+            else if (modelFile != null) modelFile = null
+            else if (editing != null) editing = null
+            else finish()
+        }
         BackHandler { back() }
         MaterialTheme(typography = SettingsText.typography) {
             Scaffold(containerColor = OpenCodeTheme.colors.groupedCanvas, modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
@@ -96,9 +127,27 @@ class LocalAgentsActivity : ComponentActivity() {
                     LazyColumn(Modifier.widthIn(max = 720.dp).fillMaxSize(), state = list, contentPadding = PaddingValues(bottom = 24.dp)) {
                         if (busy) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
                         if (error.isNotEmpty()) item { Text(error, Modifier.padding(24.dp)) }
+                        if (notice.isNotEmpty()) item { Text(notice, Modifier.padding(24.dp)) }
                         val agent = editing
                         val document = modelFile
-                        if (document != null) {
+                        val prompt = promptEditing
+                        if (prompt != null) {
+                            item { SettingsSection(description = getString(R.string.local_builtin_prompt_help)) {
+                                Text(getString(promptRoles.getValue(prompt.role)), modifier = Modifier.padding(16.dp))
+                                OpenCodeTextField(value = prompt.base, onValueChange = {}, readOnly = true,
+                                    label = getString(R.string.local_builtin_prompt_base), minLines = 4, maxLines = 12,
+                                    modifier = Modifier.fillMaxWidth().padding(16.dp))
+                            } }
+                            item { SettingsSection(description = getString(R.string.local_builtin_prompt_storage)) {
+                                OpenCodeTextField(value = promptDraft, onValueChange = { if (!busy) promptDraft = it },
+                                    label = getString(R.string.local_builtin_prompt_extra), enabled = !busy, minLines = 5, maxLines = 14,
+                                    modifier = Modifier.fillMaxWidth().padding(16.dp))
+                                SettingsButtonRow(title = getString(R.string.local_settings_save), enabled = !busy,
+                                    onClick = { savePrompt(prompt) })
+                                SettingsButtonRow(title = getString(R.string.local_builtin_prompt_reset),
+                                    enabled = !busy && promptDraft.isNotEmpty(), onClick = { promptDraft = "" })
+                            } }
+                        } else if (document != null) {
                             item { SettingsSection(description = getString(R.string.local_role_help)) {
                                 for ((role, label) in roles) {
                                     Field(label, models[role].orEmpty()) { value ->
@@ -114,6 +163,17 @@ class LocalAgentsActivity : ComponentActivity() {
                                 SettingsButtonRow(title = getString(R.string.local_reload), enabled = !busy, onClick = { operation { } })
                                 SettingsButtonRow(title = getString(R.string.local_role_models), enabled = !busy, onClick = ::editModels)
                                 SettingsButtonRow(title = getString(R.string.local_agents_apply), enabled = !busy, onClick = { operation { dependency(LocalEngineClient).reload(); startActivity(Intent(this@LocalAgentsActivity, ai.opencode.app.MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)); finish() } })
+                            } }
+                            item { SettingsSection(description = getString(R.string.local_builtin_prompt_help)) {
+                                Text(getString(R.string.local_builtin_prompts), modifier = Modifier.padding(16.dp))
+                                for ((role, label) in promptRoles) {
+                                    val available = role == LocalAgentFiles.COORDINATOR_ROLE || agents.none { it.name.trim().equals(role, ignoreCase = true) }
+                                    SettingsButtonRow(title = getString(label), enabled = !busy && available, onClick = { editPrompt(role) })
+                                }
+                                SettingsButtonRow(title = getString(R.string.local_settings_global_agents), enabled = !busy,
+                                    onClick = { openInstructions("home/.config/opencode/AGENTS.md") })
+                                SettingsButtonRow(title = getString(R.string.local_settings_project_agents) + " · " + device.project,
+                                    enabled = !busy, onClick = { openInstructions("projects/${device.project}/AGENTS.md") })
                             } }
                             item {
                                 var expanded by remember { mutableStateOf(false) }

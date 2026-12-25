@@ -12,7 +12,7 @@ on:
       - '**.md'
       - 'docs/**'
 env:
-  OC_VERSION_NAME: 2.0.0-beta.8
+  OC_VERSION_NAME: 2.0.0-beta.9
 permissions:
   contents: read
 jobs:

@@ -42,6 +42,7 @@ case "${1:-}" in
     python3 "$root/standalone/tests/host-tools.py" --native-dir "$tmp/host" review --coordinator-fixture settings/runtime-agents.json
     python3 "$root/standalone/tests/host-tools.py" --native-dir "$tmp/host" review --coordinator-fixture settings/runtime-agents.json --cancel-child
     python3 "$root/standalone/tests/host-tools.py" --native-dir "$tmp/host" permissions
+    python3 "$root/standalone/tests/host-tools.py" --native-dir "$tmp/host" project_managed
     ;;
   "")
     test -s "$root/app/src/main/jniLibs/arm64-v8a/libcodex.so"
