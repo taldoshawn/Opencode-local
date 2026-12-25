@@ -1,7 +1,12 @@
 package ai.opencode.feature.drawer
 
+import ai.opencode.core.R as CoreR
+import ai.opencode.core.strings.localized
 import ai.opencode.core.ui.OpenCodeIcon
 import ai.opencode.core.ui.SFSymbol
+import androidx.annotation.StringRes
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import ai.opencode.feature.session.SessionTools
 import ai.opencode.server.model.OpenCodeSession
 import ai.opencode.server.project.ProjectVault
@@ -55,7 +60,16 @@ private fun HubRow(icon:SFSymbol,title:String,detail:String="",end:SFSymbol=SFSy
             focusedTextColor=chalk,unfocusedTextColor=chalk,cursorColor=chalk,focusedBorderColor=gray,unfocusedBorderColor=line))
 }
 
-private data class HubEdit(val kind:String,val name:String="", val text:String="",val enabled:Boolean=false)
+private enum class HubEditKind(@StringRes val titleRes:Int) {
+    NewProject(R.string.drawer_hub_new_project),
+    Rename(R.string.drawer_hub_rename),
+    Instructions(R.string.drawer_hub_instructions),
+    Memory(R.string.drawer_hub_memory),
+    Skill(R.string.drawer_hub_skill),
+    File(R.string.drawer_hub_file),
+}
+
+private data class HubEdit(val kind:HubEditKind,val name:String="", val text:String="",val enabled:Boolean=false)
 
 @Composable
 internal fun ProjectHub(
@@ -82,7 +96,7 @@ internal fun ProjectHub(
     LaunchedEffect(dirs,revision) {
         try { owners=withContext(Dispatchers.IO){dirs.associateWith { vault.member(it) }} }
         catch(e:CancellationException){throw e}
-        catch(_:Exception){message="Não foi possível conferir as pastas."}
+        catch(_:Exception){message=localized(R.string.drawer_hub_folders_check_failed)}
     }
     LaunchedEffect(selected,revision){
         val id=selected
@@ -93,7 +107,7 @@ internal fun ProjectHub(
             entries=pair.first
             detail=pair.second
         }catch(e:CancellationException){throw e}
-        catch(_:Exception){message="Projeto indisponível. Confira a pasta e as permissões."}
+        catch(_:Exception){message=localized(R.string.drawer_hub_project_unavailable)}
     }
     fun runTask(task:()->String,after:()->Unit={}) {
         if(busy)return
@@ -105,7 +119,7 @@ internal fun ProjectHub(
                 after()
                 edit=null;confirm=null;revision++
             }catch(e:CancellationException){throw e}
-            catch(e:Exception){message=e.message?.take(170) ?: "Operação interrompida"}
+            catch(e:Exception){message=e.message?.take(170) ?: localized(R.string.drawer_hub_operation_interrupted)}
             finally{busy=false}
         }
     }
@@ -125,14 +139,14 @@ internal fun ProjectHub(
             val resolver=ctx.contentResolver
             val name=resolver.query(uri,arrayOf(OpenableColumns.DISPLAY_NAME),null,null,null)?.use {
                 if(it.moveToFirst()) it.getString(0) else null
-            } ?: error("Arquivo sem nome.")
+            } ?: error(localized(R.string.drawer_hub_file_no_name))
             checkNotNull(resolver.openInputStream(uri)).use { vault.add(id,name,it) }
-            "Arquivo incluído. Para chats antigos, use Sincronizar."
+            localized(R.string.drawer_hub_file_added)
         })
     }
     val folderPicker=rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()){uri->
         val id=selected
-        if(uri!=null && id!=null) runTask({local.setOutput(id,uri);"Pasta definida para novos chats."})
+        if(uri!=null && id!=null) runTask({local.setOutput(id,uri);localized(R.string.drawer_hub_folder_set)})
     }
     val snap=detail?.takeIf { it.project.id==selected }
     val current=snap?.project
@@ -140,10 +154,10 @@ internal fun ProjectHub(
     val pending=confirm
     val visible=chats.filter { owners[it.directory]==selected && it.title.contains(search,true) }
     val title=when {
-        pending!=null -> "Confirmar remoção"
-        editor!=null -> editor.kind
-        selected==null -> "Projetos"
-        else -> current?.name ?: "Projeto"
+        pending!=null -> stringResource(R.string.drawer_hub_confirm_removal)
+        editor!=null -> stringResource(editor.kind.titleRes)
+        selected==null -> stringResource(R.string.drawer_hub_projects)
+        else -> current?.name ?: stringResource(R.string.drawer_hub_project_fallback)
     }
     Dialog(onDismissRequest={back()},properties=DialogProperties(usePlatformDefaultWidth=false,
         dismissOnClickOutside=false,securePolicy=SecureFlagPolicy.SecureOn)){
@@ -151,72 +165,72 @@ internal fun ProjectHub(
             Column(Modifier.fillMaxSize().systemBarsPadding().imePadding().padding(horizontal=16.dp)){
                 Row(Modifier.fillMaxWidth().heightIn(min=60.dp),verticalAlignment=Alignment.CenterVertically){
                     IconButton(onClick={back()},enabled=!busy){
-                        OpenCodeIcon(if(selected==null && editor==null)SFSymbol.Xmark else SFSymbol.ChevronLeft,"Voltar",size=21.dp)
+                        OpenCodeIcon(if(selected==null && editor==null)SFSymbol.Xmark else SFSymbol.ChevronLeft,stringResource(CoreR.string.common_back),size=21.dp)
                     }
                     Text(title,Modifier.weight(1f),fontSize=20.sp,fontWeight=FontWeight.SemiBold,maxLines=1,overflow=TextOverflow.Ellipsis)
                     if(current!=null && editor==null && pending==null)
-                        IconButton(onClick={edit=HubEdit("Renomear",current.name)},enabled=!busy){OpenCodeIcon(SFSymbol.Pencil,"Renomear")}
+                        IconButton(onClick={edit=HubEdit(HubEditKind.Rename,current.name)},enabled=!busy){OpenCodeIcon(SFSymbol.Pencil,stringResource(CoreR.string.common_rename))}
                 }
                 if(busy)LinearProgressIndicator(Modifier.fillMaxWidth(),color=chalk,trackColor=line)
                 if(message.isNotBlank()) Text(message,color=chalk,fontSize=13.sp,modifier=Modifier.padding(vertical=10.dp))
                 if(busy && editor==null && pending==null) { Box(Modifier.weight(1f)) }
                 else if(pending!=null && current!=null) {
-                    Text("Remover “"+pending.name+"” do projeto? As cópias já entregues às conversas permanecem.",color=gray)
+                    Text(stringResource(R.string.drawer_hub_remove_confirm,pending.name),color=gray)
                     Row {
-                        TextButton(onClick={confirm=null}){Text("Cancelar",color=chalk)}
+                        TextButton(onClick={confirm=null}){Text(stringResource(CoreR.string.common_cancel),color=chalk)}
                         TextButton(onClick={runTask({
-                            if(pending.kind=="Skill")vault.removeSkill(current.id,pending.name) else vault.remove(current.id,pending.name)
-                            "Removido."
-                        })}){Text("Remover",color=Color(0xFFFF8080))}
+                            if(pending.kind==HubEditKind.Skill)vault.removeSkill(current.id,pending.name) else vault.remove(current.id,pending.name)
+                            localized(R.string.drawer_hub_removed)
+                        })}){Text(stringResource(CoreR.string.common_remove),color=Color(0xFFFF8080))}
                     }
                 } else if(editor!=null) key(editor) {
                     var name by remember { mutableStateOf(editor.name) }
                     var body by remember { mutableStateOf(editor.text) }
                     var enabled by remember { mutableStateOf(editor.enabled) }
-                    val skill=editor.kind=="Skill"
+                    val skill=editor.kind==HubEditKind.Skill
                     Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(14.dp)) {
-                        if(editor.kind=="Novo projeto" || editor.kind=="Renomear" || (skill && editor.name.isBlank()))
-                            HubField(name,if(skill)"Ex. revisar-apk" else "Nome do projeto"){name=it}
-                        if(skill || editor.kind=="Instruções" || editor.kind=="Memória"){
-                            Text(if(skill)"Descreva quando usar esta skill e quais passos seguir. Só as skills ativas entram no contexto."
-                                else if(editor.kind=="Memória")"Decisões e referências para as próximas mensagens deste projeto."
-                                else "Regras para todos os chats do projeto. Evite incluir credenciais.",color=gray)
-                            HubField(body,if(skill)"Conteúdo de SKILL.md" else "Escreva aqui…",true){body=it}
+                        if(editor.kind==HubEditKind.NewProject || editor.kind==HubEditKind.Rename || (skill && editor.name.isBlank()))
+                            HubField(name,if(skill)stringResource(R.string.drawer_hub_skill_example) else stringResource(R.string.drawer_hub_project_name_hint)){name=it}
+                        if(skill || editor.kind==HubEditKind.Instructions || editor.kind==HubEditKind.Memory){
+                            Text(if(skill)stringResource(R.string.drawer_hub_skill_hint)
+                                else if(editor.kind==HubEditKind.Memory)stringResource(R.string.drawer_hub_memory_hint)
+                                else stringResource(R.string.drawer_hub_instructions_hint),color=gray)
+                            HubField(body,if(skill)stringResource(R.string.drawer_hub_skill_content_hint) else stringResource(R.string.drawer_hub_write_hint),true){body=it}
                         }
                         if(skill) Row(verticalAlignment=Alignment.CenterVertically){
-                            Text("Ativar neste projeto",Modifier.weight(1f))
+                            Text(stringResource(R.string.drawer_hub_enable_in_project),Modifier.weight(1f))
                             Switch(checked=enabled,onCheckedChange={enabled=it})
                         }
-                        HubRow(SFSymbol.Checkmark,"Salvar"){
+                        HubRow(SFSymbol.Checkmark,stringResource(CoreR.string.common_save)){
                             val nextName=name;val nextBody=body;val toggle=enabled
                             var target=selected
                             runTask({
                                 when(editor.kind){
-                                    "Novo projeto" -> target=vault.create(nextName).id
-                                    "Renomear" -> vault.rename(requireNotNull(target),nextName)
-                                    "Skill" -> vault.saveSkill(requireNotNull(target),nextName,nextBody,toggle,editor.name.isEmpty())
-                                    else -> vault.saveText(requireNotNull(target),editor.kind=="Memória",nextBody,editor.text)
+                                    HubEditKind.NewProject -> target=vault.create(nextName).id
+                                    HubEditKind.Rename -> vault.rename(requireNotNull(target),nextName)
+                                    HubEditKind.Skill -> vault.saveSkill(requireNotNull(target),nextName,nextBody,toggle,editor.name.isEmpty())
+                                    else -> vault.saveText(requireNotNull(target),editor.kind==HubEditKind.Memory,nextBody,editor.text)
                                 }
-                                "Salvo."
+                                localized(R.string.drawer_hub_saved)
                             },{selected=target})
                         }
-                        if(skill && editor.name.isNotBlank()) TextButton(onClick={confirm=editor}){Text("Remover skill",color=Color(0xFFFF8080))}
+                        if(skill && editor.name.isNotBlank()) TextButton(onClick={confirm=editor}){Text(stringResource(R.string.drawer_hub_remove_skill),color=Color(0xFFFF8080))}
                     }
                 } else if(selected==null) {
                     LazyColumn(verticalArrangement=Arrangement.spacedBy(8.dp),contentPadding=PaddingValues(vertical=8.dp)){
-                        item { HubRow(SFSymbol.FolderBadgePlus,"Novo projeto","Instruções, arquivos e skills",SFSymbol.Plus){ edit=HubEdit("Novo projeto") } }
-                        item { HubRow(SFSymbol.TextBubble,"Todas as conversas"){choose(null)} }
-                        item { HubField(search,"Buscar projeto"){search=it} }
+                        item { HubRow(SFSymbol.FolderBadgePlus,stringResource(R.string.drawer_hub_new_project),stringResource(R.string.drawer_hub_new_project_detail),SFSymbol.Plus){ edit=HubEdit(HubEditKind.NewProject) } }
+                        item { HubRow(SFSymbol.TextBubble,stringResource(R.string.drawer_hub_all_conversations)){choose(null)} }
+                        item { HubField(search,stringResource(R.string.drawer_hub_search_project)){search=it} }
                         items(entries.filter { it.name.contains(search,true) },key={it.id}) { project ->
                             val total=chats.count { owners[it.directory]==project.id }
-                            HubRow(SFSymbol.Folder,project.name,if(total==1)"1 conversa" else "$total conversas"){
+                            HubRow(SFSymbol.Folder,project.name,pluralStringResource(R.plurals.drawer_hub_conversations,total,total)){
                                 search="";message="";selected=project.id
                             }
                         }
                     }
                 } else if(current!=null && snap!=null) {
                     Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical=8.dp),horizontalArrangement=Arrangement.spacedBy(7.dp)){
-                        listOf("Chats","Arquivos","Instruções","Skills").forEachIndexed { index,label ->
+                        listOf(stringResource(R.string.drawer_hub_tab_chats),stringResource(R.string.drawer_hub_tab_files),stringResource(R.string.drawer_hub_instructions),stringResource(R.string.drawer_hub_tab_skills)).forEachIndexed { index,label ->
                             Text(label,color=if(index==tab)Color.Black else chalk,fontSize=14.sp,fontWeight=FontWeight.Medium,
                                 modifier=Modifier.background(if(index==tab)chalk else cell,RoundedCornerShape(12.dp))
                                     .clickable { tab=index;message="";search="" }.padding(horizontal=15.dp,vertical=13.dp))
@@ -226,33 +240,33 @@ internal fun ProjectHub(
                         LazyColumn(verticalArrangement=Arrangement.spacedBy(8.dp),contentPadding=PaddingValues(vertical=8.dp)) {
                             when(tab){
                                 0 -> {
-                                    item {HubRow(SFSymbol.SquareAndPencil,"Novo chat",current.name){start(current)}}
-                                    item {HubRow(SFSymbol.TextBubble,"Filtrar a aba lateral","Mostrar apenas este projeto"){choose(current)}}
-                                    item {HubField(search,"Buscar nesta lista"){search=it}}
-                                    if(visible.isEmpty())item {Text("Nenhuma conversa nesta lista.",color=gray)}
+                                    item {HubRow(SFSymbol.SquareAndPencil,stringResource(R.string.drawer_hub_new_chat),current.name){start(current)}}
+                                    item {HubRow(SFSymbol.TextBubble,stringResource(R.string.drawer_hub_filter_sidebar),stringResource(R.string.drawer_hub_filter_sidebar_detail)){choose(current)}}
+                                    item {HubField(search,stringResource(R.string.drawer_hub_search_this_list)){search=it}}
+                                    if(visible.isEmpty())item {Text(stringResource(R.string.drawer_hub_no_conversations),color=gray)}
                                     items(visible,key={it.id}) { chat ->
                                         HubRow(SFSymbol.TextBubble,chat.title){open(current,chat.id)}
                                     }
                                 }
                                 1 -> {
-                                    item {HubRow(SFSymbol.Folder,"Pasta para novos chats",snap.output.ifEmpty{"Armazenamento privado"}){folderPicker.launch(null)}}
-                                    if(snap.output.isNotEmpty())item { TextButton(onClick={runTask({local.setOutput(current.id,null);"Pasta privada selecionada."})}){Text("Usar pasta privada",color=chalk)} }
-                                    item {HubRow(SFSymbol.Plus,"Adicionar arquivo","Cada chat recebe sua própria cópia."){filePicker.launch(arrayOf("*/*"))}}
-                                    item {Text("Cada conversa usa uma subpasta. Para incluir arquivos novos em conversas anteriores, abra a pasta no chat e toque em Sincronizar.",color=gray,fontSize=13.sp)}
+                                    item {HubRow(SFSymbol.Folder,stringResource(R.string.drawer_hub_folder_new_chats),snap.output.ifEmpty{stringResource(R.string.drawer_hub_private_storage)}){folderPicker.launch(null)}}
+                                    if(snap.output.isNotEmpty())item { TextButton(onClick={runTask({local.setOutput(current.id,null);localized(R.string.drawer_hub_private_folder_selected)})}){Text(stringResource(R.string.drawer_hub_use_private_folder),color=chalk)} }
+                                    item {HubRow(SFSymbol.Plus,stringResource(R.string.drawer_hub_add_file),stringResource(R.string.drawer_hub_add_file_detail)){filePicker.launch(arrayOf("*/*"))}}
+                                    item {Text(stringResource(R.string.drawer_hub_files_note),color=gray,fontSize=13.sp)}
                                     items(snap.files,key={it.path}) { file ->
-                                        HubRow(SFSymbol.DocOnDoc,file.name,""+((file.length()+1023)/1024)+" KiB",SFSymbol.Trash){confirm=HubEdit("Arquivo",file.name)}
+                                        HubRow(SFSymbol.DocOnDoc,file.name,""+((file.length()+1023)/1024)+" KiB",SFSymbol.Trash){confirm=HubEdit(HubEditKind.File,file.name)}
                                     }
                                 }
                                 2 -> {
-                                    item {HubRow(SFSymbol.Pencil,"Instruções",snap.instructions.ifBlank{"Definir regras em AGENTS.md"}){edit=HubEdit("Instruções",text=snap.instructions)}}
-                                    item {HubRow(SFSymbol.DocOnDoc,"Memória",snap.notes.ifBlank{"Registrar decisões e próximos passos"}){edit=HubEdit("Memória",text=snap.notes)}}
-                                    item {Text("As mudanças valem a partir da próxima chamada ao modelo. Só o conteúdo salvo aqui é compartilhado com todos os chats do projeto.",color=gray,fontSize=13.sp)}
+                                    item {HubRow(SFSymbol.Pencil,stringResource(R.string.drawer_hub_instructions),snap.instructions.ifBlank{stringResource(R.string.drawer_hub_instructions_placeholder)}){edit=HubEdit(HubEditKind.Instructions,text=snap.instructions)}}
+                                    item {HubRow(SFSymbol.DocOnDoc,stringResource(R.string.drawer_hub_memory),snap.notes.ifBlank{stringResource(R.string.drawer_hub_memory_placeholder)}){edit=HubEdit(HubEditKind.Memory,text=snap.notes)}}
+                                    item {Text(stringResource(R.string.drawer_hub_memory_note),color=gray,fontSize=13.sp)}
                                 }
                                 3 -> {
-                                    item {HubRow(SFSymbol.Plus,"Criar skill","Instruções reutilizáveis em Markdown"){edit=HubEdit("Skill")}}
+                                    item {HubRow(SFSymbol.Plus,stringResource(R.string.drawer_hub_create_skill),stringResource(R.string.drawer_hub_create_skill_detail)){edit=HubEdit(HubEditKind.Skill)}}
                                     items(snap.skills,key={it.name}) { item ->
                                         HubRow(if(item.enabled)SFSymbol.CheckmarkCircleFill else SFSymbol.Circle,item.name,
-                                            if(item.enabled)"Ativa" else "Desativada",SFSymbol.Pencil){edit=HubEdit("Skill",item.name,item.body,item.enabled)}
+                                            if(item.enabled)stringResource(R.string.drawer_hub_enabled) else stringResource(R.string.drawer_hub_disabled),SFSymbol.Pencil){edit=HubEdit(HubEditKind.Skill,item.name,item.body,item.enabled)}
                                     }
                                 }
                             }
