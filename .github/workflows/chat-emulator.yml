@@ -2,11 +2,14 @@ name: Chat Android emulator
 on:
   push:
     branches: [codex/emulator-chat-29-31, codex/mobile-orquestrador, codex/android-runtime-audit]
+    paths-ignore: ['**.md', 'docs/**']
 permissions:
   contents: read
   actions: read
 jobs:
   build:
+    outputs:
+      probe: ${{ steps.upload.outputs.artifact-id }}
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
@@ -33,6 +36,7 @@ jobs:
           OC_HOST_OUTPUT="$PWD/probe/oc-host" bash standalone/local-engine/stage-mobile.sh --host-build
           cp standalone/tests/emulator/remote.py probe/
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        id: upload
         with:
           name: probe
           path: probe/
@@ -43,9 +47,10 @@ jobs:
           bash gradlew --no-configuration-cache --max-workers=3 -Dorg.gradle.jvmargs=-Xmx6g -Pkotlin.daemon.jvmargs=-Xmx3g -Pandroid10Compat=true -PstandaloneTestAbi=x86_64 \
             :server:testDebugUnitTest --tests '*EventBatcherTests' --tests '*OpenCodeEventDecodingTests' \
             :feature:session:testDebugUnitTest --tests '*ChatPersistenceTests' --tests '*LegacyOrbTest' \
-            :app:testDebugUnitTest --tests '*AppFeatureTests.remoteOnly*' --tests '*AppFeatureTests.renamedManaged*'
+            :app:testDebugUnitTest --tests '*AppFeatureTests.engineRequiresMatching*' --tests '*AppFeatureTests.remoteOnly*' --tests '*AppFeatureTests.renamedManaged*'
   emulator:
     needs: build
+    if: ${{ !cancelled() && needs.build.outputs.probe != '' }}
     strategy:
       fail-fast: false
       matrix:
@@ -114,13 +119,26 @@ jobs:
           adb shell dumpsys meminfo "$pkg" > evidence/memory.txt
           adb shell am send-trim-memory "$pkg" RUNNING_LOW
           adb shell am force-stop "$pkg"
+          adb shell run-as "$pkg" mkdir -p files
           adb shell run-as "$pkg" touch files/update-marker
           timeout 100 adb install -r -t client.apk
           adb shell run-as "$pkg" test -f files/update-marker
-          adb shell am start -W -n "$pkg/ai.opencode.app.ChatProbe"
-          sleep 17
+          adb logcat -d -s AndroidRuntime:E ChatProbe:I libc:F > evidence/initial-logcat.txt
+          adb logcat -c
+          adb shell am start -W -n "$pkg/ai.opencode.app.ChatProbe" --ez stress true
+          sleep 22
           adb shell pidof "$pkg"
-          test "$(adb logcat -d -s ChatProbe:I | grep -c PASS)" -ge 2
+          adb logcat -d -s ChatProbe:I | grep WALLPAPER_OK
+          adb logcat -d -s ChatProbe:I | grep PASS
+          adb exec-out screencap -p > evidence/wallpaper.png
+          adb shell dumpsys meminfo "$pkg" > evidence/long-chat.txt
+          if [[ "$API" == 35 ]]; then
+            adb shell wm size 1600x2560
+            adb shell wm density 320
+            adb shell wm user-rotation lock 1
+            sleep 20
+            adb exec-out screencap -p > evidence/landscape.png
+          fi
           adb logcat -d -s AndroidRuntime:E ChatProbe:I libc:F > evidence/logcat.txt
           if grep -E 'FATAL EXCEPTION|Fatal signal' evidence/logcat.txt; then exit 1; fi
           if adb logcat -b events -d | grep -E 'am_(anr|crash).*ai.opencode.standalone'; then exit 1; fi

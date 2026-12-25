@@ -2,6 +2,7 @@ name: Testes do OpenCode Local
 on:
   push:
     branches: [main, codex/android-runtime-audit]
+    paths-ignore: ['**.md', 'docs/**']
   pull_request:
     branches: [main]
   workflow_dispatch:
