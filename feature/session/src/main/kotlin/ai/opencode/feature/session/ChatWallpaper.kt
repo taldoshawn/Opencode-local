@@ -3,6 +3,9 @@ package ai.opencode.feature.session
 import android.content.SharedPreferences
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
+import androidx.compose.ui.draw.drawWithCache
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -33,5 +36,24 @@ internal fun ChatWallpaper() {
             BitmapFactory.decodeFile(File(context.noBackupFilesDir,"wallpaper.jpg").path)
         }
     }
-    bitmap?.let { Image(it.asImageBitmap(),null,Modifier.fillMaxSize(),contentScale=ContentScale.Crop,alpha=opacity.coerceIn(0f,1f)) }
+    bitmap?.let { image ->
+        Image(
+            bitmap = remember(image) { image.asImageBitmap() },
+            contentDescription = null,
+            modifier = Modifier.fillMaxSize().drawWithCache {
+                val shade = Brush.verticalGradient(
+                    0f to Color.Black.copy(alpha = .34f),
+                    .24f to Color.Transparent,
+                    .50f to Color.Transparent,
+                    1f to Color.Black.copy(alpha = .68f),
+                )
+                onDrawWithContent {
+                    drawContent()
+                    drawRect(shade)
+                }
+            },
+            contentScale = ContentScale.Crop,
+            alpha = opacity.coerceIn(0f, 1f),
+        )
+    }
 }

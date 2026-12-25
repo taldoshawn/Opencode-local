@@ -115,6 +115,27 @@ class LocalAgentFiles(private val files: LocalFiles) {
                         .put("system", purpose + " Somente leitura. Devolva evidência e próximos passos em até 600 tokens. Não delegue.")
                     output.write("," + JSONObject.quote(role) + ":" + spec.toString())
                 }
+                // Preserve custom agents, including an existing "orquestrador".
+                var coordinator = "orquestrador"
+                var suffix = 1
+                while (coordinator in taken) coordinator = "orquestrador-" + suffix++
+                val specialists = listOf("android-investigator", "android-tester", "android-optimizer", "android-programmer")
+                    .filterNot { it in taken }
+                val orchestration = JSONObject()
+                    .put("mode", Mode.Primary.wireValue)
+                    .put("description", "Orquestrador · coordena especialistas, implementa e verifica")
+                    .put("system", """
+                        Coordene a tarefa no projeto atual. Resolva perguntas simples diretamente.
+                        Para tarefas complexas, divida em entregas verificáveis. Use a ferramenta subagent
+                        com agent, description e prompt para delegar análises independentes a especialistas
+                        disponíveis: ${specialists.joinToString()}. Use no máximo dois simultaneamente.
+                        Eles só leem. Não compartilhe segredos. Aguarde os resultados antes de depender deles.
+                        Confira as evidências e resolva divergências. Só você edita arquivos e executa testes,
+                        respeitando as permissões e o escopo do pedido. Peça revisão do diff ao android-review
+                        em mudanças relevantes. Se a delegação falhar, continue localmente e informe a limitação.
+                        Relate alterações, resultados reais e verificações pendentes.
+                    """.trimIndent())
+                output.write("," + JSONObject.quote(coordinator) + ":" + orchestration.toString())
                 output.write(",\"jailbreak\":")
                 val jailbreak = JSONObject()
                     .put("mode", Mode.Primary.wireValue)

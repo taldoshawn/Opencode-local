@@ -144,6 +144,11 @@ data class DraftProjectOrder(
     }
 }
 
+private val generatedChatName = Regex("oc-chat-[a-f0-9]{32}")
+
+internal fun chatFolderLabel(name: String): String =
+    if (generatedChatName.matches(name)) "Chat · " + name.takeLast(6) else name
+
 /**
  * The header's project name, replaced with an upward slide-and-fade when it changes; a cross-fade
  * under Reduce Motion.
@@ -158,7 +163,7 @@ fun ProjectHeaderSubtitle(
     val reducedMotion = rememberReduceMotion()
     val density = LocalDensity.current
     AnimatedContent(
-        targetState = project,
+        targetState = chatFolderLabel(project),
         modifier = modifier,
         transitionSpec = {
             // A subtitle swapped in place without animation doesn't move.
@@ -251,7 +256,7 @@ fun DraftProjectList(
                 if (!onlyKept || index == kept) {
                     DraftProjectFade(isHidden = isComposing && index != kept, reducedMotion = reducedMotion) { hidden ->
                         DraftProjectRow(
-                            title = project.name,
+                            title = chatFolderLabel(project.name),
                             symbol = if (rowIsChosen) SFSymbol.FolderFill else SFSymbol.Folder,
                             chosen = rowIsChosen,
                             ownHighlight = reducedMotion,
@@ -526,7 +531,7 @@ private fun ProjectList(
                             .heightIn(min = 48.dp)
                             .padding(horizontal = ProjectPickerTunables.rowInset, vertical = ProjectPickerTunables.rowPadding)
                             .clearAndSetSemantics {
-                                contentDescription = project.name
+                                contentDescription = chatFolderLabel(project.name)
                                 stateDescription = listOfNotNull(if (chosen) selectedDescription else null, project.directory).joinToString(", ")
                                 role = Role.Button
                             },
@@ -534,7 +539,7 @@ private fun ProjectList(
                         horizontalArrangement = Arrangement.spacedBy(ProjectPickerTunables.rowInset),
                     ) {
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(ProjectPickerTunables.pathGap)) {
-                            Text(project.name, style = OpenCodeTextStyles.body, color = OpenCodeTheme.colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(chatFolderLabel(project.name), style = OpenCodeTextStyles.body, color = OpenCodeTheme.colors.text, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Text(project.directory, style = OpenCodeTextStyles.footnote, color = OpenCodeTheme.colors.secondaryText, maxLines = 1, overflow = TextOverflow.MiddleEllipsis)
                         }
                         Box(Modifier.width(ProjectPickerTunables.accessoryWidth).alpha(if (chosen) 1f else 0f), contentAlignment = Alignment.Center) {

@@ -2,11 +2,11 @@
 
 **Programe no Android com um terminal e um agente de IA.** Abra uma pasta, escolha o modelo e acompanhe as alterações no chat.
 
-## OpenCode Local 2.0 beta 3
+## Próxima versão · Android 10+ ARM64
 
-No [Actions de assinatura permanente](https://github.com/taldoshawn/Opencode-local/actions/workflows/beta3.yml), abra uma execução concluída da `main` e baixe o artefato terminado em **ARM64-Permanente**. Extraia o ZIP e escolha **Android10plus** para Android 10 a 12 ou **Android13plus** para Android 13 em diante. Ignore o pacote intermediário sem assinatura.
+O fluxo [beta3](.github/workflows/beta3.yml) gera por padrão um APK Android10plus para o pacote shared.v200b3. Quem já usa compat10.v200b3 precisa do artefato Android10compat (execução manual com legacy ativado) para atualizar sem trocar os dados de aplicativo. Confira o identificador antes de instalar. Não desinstale para migrar sem backup. A validação em Android 10–17 está pendente. O motor local exige ARM64.
 
-Para atualizar, mantenha a mesma edição e o certificado permanente. A Beta 2 usa outros identificadores. Se instalou a Beta 3 com chave temporária, faça backup antes de trocar de assinatura.
+No seletor de agentes, escolha orquestrador para coordenar análises com especialistas de leitura. O agente principal implementa e testa. A delegação depende do suporte do modelo às ferramentas. Se o nome já estiver ocupado, o agente integrado recebe sufixo numérico.
 
 Em **Shizuku e root**, autorize apenas o método que deseja usar. O ADB fica nas opções avançadas.
 

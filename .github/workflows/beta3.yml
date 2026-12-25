@@ -1,13 +1,18 @@
 name: OpenCode Local ARM64 · assinatura permanente
 on:
   workflow_dispatch:
+    inputs:
+      legacy:
+        description: Também gerar atualização para instalações compat10
+        type: boolean
+        default: false
   push:
     branches: [main, codex/beta3-arm64-test]
     paths-ignore:
       - '**.md'
       - 'docs/**'
 env:
-  OC_VERSION_NAME: 2.0.0-beta.6
+  OC_VERSION_NAME: 2.0.0-beta.7
 permissions:
   contents: read
 jobs:
@@ -45,7 +50,8 @@ jobs:
           set -euo pipefail
           export ANDROID_NDK_HOME="$(ls -d "$ANDROID_HOME"/ndk/* | sort -V | tail -1)"
           python3 standalone/toolbox/pack.py arm64-v8a app/src/main
-      - name: Compilar Android 10 a 12 (compat10, minSdk 29)
+      - name: Atualização opcional compat10
+        if: inputs.legacy
         run: |
           set -euo pipefail
           bash gradlew --no-configuration-cache --max-workers=3 \
@@ -56,7 +62,7 @@ jobs:
           test -s "$apk"
           install -m 600 "$apk" "$RUNNER_TEMP/OpenCode-Android10plus-ARM64-unsigned.apk"
           test -s app/build/outputs/mapping/optimized/mapping.txt
-      - name: Compilar Android 13+ (shared, minSdk 33)
+      - name: Compilar Android 10+ (shared, minSdk 29)
         run: |
           set -euo pipefail
           bash gradlew --no-configuration-cache --max-workers=3 \
@@ -89,8 +95,10 @@ jobs:
             python3 standalone/scripts/verify-apk-runtime.py "$apk"
             echo "OK unsigned $pkg minSdk=$min_sdk $vname"
           }
-          verify_unsigned "$RUNNER_TEMP/OpenCode-Android10plus-ARM64-unsigned.apk" ai.opencode.standalone.compat10.v200b3 "${OC_VERSION_NAME}-android10" 29
-          verify_unsigned "$RUNNER_TEMP/OpenCode-arm64-unsigned.apk" ai.opencode.standalone.shared.v200b3 "$OC_VERSION_NAME" 33
+          if [[ -f "$RUNNER_TEMP/OpenCode-Android10plus-ARM64-unsigned.apk" ]]; then
+            verify_unsigned "$RUNNER_TEMP/OpenCode-Android10plus-ARM64-unsigned.apk" ai.opencode.standalone.compat10.v200b3 "${OC_VERSION_NAME}-android10" 29
+          fi
+          verify_unsigned "$RUNNER_TEMP/OpenCode-arm64-unsigned.apk" ai.opencode.standalone.shared.v200b3 "$OC_VERSION_NAME" 29
       - id: stage
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
@@ -134,9 +142,10 @@ jobs:
           [[ "$actual" == "$expected" ]] || { echo "Certificado incorreto"; exit 1; }
           mkdir "$RUNNER_TEMP/dist"
           tools="$ANDROID_HOME/build-tools/36.0.0"
-          for pair in Android10plus-ARM64:10 arm64:13; do
+          for pair in arm64:10plus Android10plus-ARM64:10compat; do
             src="$RUNNER_TEMP/input/OpenCode-${pair%%:*}-unsigned.apk"
-            out="$RUNNER_TEMP/dist/OpenCode-${OC_VERSION_NAME}-Android${pair#*:}plus-ARM64-Permanente.apk"
+            if [[ "$pair" == *:10compat && ! -f "$src" ]]; then continue; fi
+            out="$RUNNER_TEMP/dist/OpenCode-${OC_VERSION_NAME}-Android${pair#*:}-ARM64-Permanente.apk"
             "$tools/apksigner" sign --ks "$key" --ks-type PKCS12 --ks-key-alias opencode \
               --ks-pass env:OC_PASSWORD --v1-signing-enabled false --v2-signing-enabled true \
               --v4-signing-enabled false --out "$out" "$src"
@@ -160,9 +169,10 @@ jobs:
           if-no-files-found: error
           compression-level: 0
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: inputs.legacy
         with:
-          name: OpenCode-${{ env.OC_VERSION_NAME }}-Android13plus-ARM64
-          path: ${{ runner.temp }}/dist/*-Android13plus-ARM64-Permanente.apk
+          name: OpenCode-${{ env.OC_VERSION_NAME }}-Android10compat-ARM64
+          path: ${{ runner.temp }}/dist/*-Android10compat-ARM64-Permanente.apk
           retention-days: 14
           if-no-files-found: error
           compression-level: 0

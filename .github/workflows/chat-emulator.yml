@@ -1,7 +1,7 @@
 name: Chat Android emulator
 on:
   push:
-    branches: [codex/emulator-chat-29-31]
+    branches: [codex/emulator-chat-29-31, codex/mobile-orquestrador]
 permissions:
   contents: read
   actions: read
@@ -38,7 +38,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api: [29, 30, 31, 32]
+        api: [29, 30, 31, 32, 33, 34, 35, 36, 37]
     runs-on: ubuntu-24.04
     timeout-minutes: 13
     env:
@@ -76,6 +76,7 @@ jobs:
           trap 'tail -25 boot.log; timeout 8 adb logcat -d -s AndroidRuntime:E ChatProbe:I libc:F | tail -95' EXIT
           timeout 90 adb wait-for-device
           timeout 150 bash -c 'until adb shell getprop sys.boot_completed | grep -q 1; do sleep 3; done'
+          test "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" = "$API"
           adb shell getprop ro.build.version.release
       - name: Launch chat
         run: |
