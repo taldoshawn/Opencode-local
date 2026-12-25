@@ -54,13 +54,15 @@ jobs:
           set -eu
           sudo chmod 666 /dev/kvm
           export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
-          image="system-images;android-$API;google_apis;x86_64"
+          platform="android-$API"
+          if [[ "$API" == 37 ]]; then platform="android-37.0"; fi
+          image="system-images;$platform;google_apis;x86_64"
           timeout 360 sdkmanager "$image" </dev/null
           mkdir -p "$HOME/.android/avd"
           export ANDROID_AVD_HOME="$HOME/.android/avd"
           echo no | avdmanager create avd --force -n chat -k "$image" -d pixel_2 -p "$ANDROID_AVD_HOME/chat.avd"
           test -s "$ANDROID_AVD_HOME/chat.avd/config.ini"
-          printf 'avd.ini.encoding=UTF-8\npath=%s/chat.avd\ntarget=android-%s\n' "$ANDROID_AVD_HOME" "$API" > "$ANDROID_AVD_HOME/chat.ini"
+          printf 'avd.ini.encoding=UTF-8\npath=%s/chat.avd\ntarget=%s\n' "$ANDROID_AVD_HOME" "$platform" > "$ANDROID_AVD_HOME/chat.ini"
       - name: Boot device and check API
         run: |
           set -eu

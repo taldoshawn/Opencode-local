@@ -10,6 +10,9 @@ import ai.opencode.server.model.OpenCodeSession
 import ai.opencode.server.model.OpenCodeTranscriptItem
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import ai.opencode.app.local.LocalAgentFiles
+import ai.opencode.app.local.LocalFiles
+import org.json.JSONObject
 import android.os.Bundle
 import android.util.Log
 import java.time.Instant
@@ -17,6 +20,21 @@ import java.time.Instant
 class ChatProbe : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val root = java.nio.file.Files.createTempDirectory(cacheDir.toPath(), "agents").toFile()
+        try {
+            val agents = LocalAgentFiles(LocalFiles(root))
+            fun catalog() = JSONObject(agents.writeRuntimeConfiguration().readText()).getJSONObject("agents")
+            val first = catalog()
+            check(first.getJSONObject("orquestrador").getString("mode") == "primary")
+            check(first.getJSONObject("android-review").getString("mode") == "subagent")
+            agents.save(LocalAgentFiles.Agent("", "orquestrador", "Custom", "", "[]", "Preserve me"))
+            val second = catalog()
+            check(second.getJSONObject("orquestrador").getString("system") == "Preserve me")
+            check(second.getJSONObject("orquestrador-1").getString("mode") == "primary")
+            Log.i("ChatProbe", "COORDINATOR_OK")
+        } finally {
+            root.deleteRecursively()
+        }
         val initial = SessionFeature.State.session(
             server = OpenCodeServer(url = "http://localhost:9", username = "", password = ""),
             session = OpenCodeSession(id = "ses_probe", serverTitle = "Test", projectID = "p", directory = filesDir.path, updatedAt = Instant.now()),
