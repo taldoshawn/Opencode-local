@@ -400,7 +400,7 @@ internal fun ChatWorkspaceSheet(store: StoreOf<State,Action>, initial:Pair<Strin
                                     row?.recordedModel?.let { "${it.providerID}/${it.id}" },
                                     row?.recordedTokens?.let { "$it tokens" },
                                     row?.recordedDurationMs?.let { "$it ms" },
-                                    row?.generationRate?.let { String.format(java.util.Locale.getDefault(),"%.1f tok/s · média",it) }
+                                    row?.generationRate?.let { stringResource(R.string.session_generation_rate, String.format(java.util.Locale.getDefault(),"%.1f",it)) }
                                 )
                                 Text(facts.joinToString(" · ").ifEmpty { stringResource(R.string.lab_no_metrics) },style=OpenCodeTextStyles.footnote)
                                 for (tool in calls.take(12)) {

@@ -1,6 +1,8 @@
 package ai.opencode.app.local
 
+import ai.opencode.app.R
 import ai.opencode.core.dependencies.AppContext
+import ai.opencode.core.strings.localized
 import ai.opencode.core.dependencies.DependencyKey
 import ai.opencode.core.dependencies.dependency
 import android.app.Activity
@@ -46,7 +48,7 @@ class LocalBrowserRuntime(private val context: Context) {
         val token = navigation
         val page = mutable.value
         require(site.isNotBlank() && site == origin(page.url) && site == origin(view?.url.orEmpty()))
-        if (agent) check(!page.manual && scriptAllowed(page.url)) { "Autorize o JavaScript da IA para este site em DevTools." }
+        if (agent) check(!page.manual && scriptAllowed(page.url)) { "Authorize AI JavaScript for this site in DevTools." }
         else manual(true)
         val result = evaluate(BrowserWorkbench.guarded(site, panel, input))
         check(token == navigation && origin(view?.url.orEmpty()) == site && (!agent || (!mutable.value.manual && scriptAllowed(mutable.value.url))))
@@ -105,7 +107,7 @@ class LocalBrowserRuntime(private val context: Context) {
     }
 
     fun closeByUser() {
-        check(downloads == 0) { "Aguarde o fim das transferências." }
+        check(downloads == 0) { "Wait for transfers to finish." }
         release()
     }
 
@@ -157,7 +159,7 @@ class LocalBrowserRuntime(private val context: Context) {
         androidx.core.content.ContextCompat.registerReceiver(context, policyReceiver, android.content.IntentFilter(LocalPerformance.POLICY_CHANGED), androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
         val tabs = runCatching { val a = JSONArray(preferences.getString("tabs", "[]")); (0 until a.length()).map { a.getJSONObject(it) }.map { Tab(it.getString("id"), checkedUrl(it.getString("url"), true), it.optString("title"), it.optBoolean("desktop"), it.optString("owner","")) }.take(32) }.getOrDefault(emptyList())
         val current = tabs.firstOrNull()
-        val transfers = runCatching { val a = JSONArray(preferences.getString("transfers", "[]")); (0 until a.length()).map { a.getJSONObject(it) }.map { Transfer(it.getString("id"), if (it.getString("stage") in setOf("done", "failed")) it.getString("stage") else "interrupted", it.optLong("bytes"), it.optLong("total", -1), it.optString("file"), it.optString("error").ifEmpty { if (it.optString("stage") == "downloading") "Transferência interrompida; arquivo parcial preservado no projeto" else "" }, it.optString("owner","")) } }.getOrDefault(emptyList())
+        val transfers = runCatching { val a = JSONArray(preferences.getString("transfers", "[]")); (0 until a.length()).map { a.getJSONObject(it) }.map { Transfer(it.getString("id"), if (it.getString("stage") in setOf("done", "failed")) it.getString("stage") else "interrupted", it.optLong("bytes"), it.optLong("total", -1), it.optString("file"), it.optString("error").ifEmpty { if (it.optString("stage") == "downloading") localized(R.string.local_browser_transfer_restored_error) else "" }, it.optString("owner","")) } }.getOrDefault(emptyList())
         mutable.value = State(tabs = tabs, active = current?.id.orEmpty(), url = current?.url.orEmpty(), title = current?.title.orEmpty(), transfers = transfers)
     }
     fun attach(host: Activity): WebView = ensureBrowser(host)
@@ -183,7 +185,7 @@ class LocalBrowserRuntime(private val context: Context) {
         CookieManager.getInstance().setAcceptCookie(true)
         CookieManager.getInstance().setAcceptThirdPartyCookies(browser, false)
         browser.webViewClient = object : WebViewClient() {
-            override fun shouldOverrideUrlLoading(v: WebView, request: WebResourceRequest): Boolean = runCatching { checkedUrl(request.url.toString()); false }.getOrElse { mutable.value = mutable.value.copy(notice = "Somente páginas HTTPS e HTTP local são permitidas"); true }
+            override fun shouldOverrideUrlLoading(v: WebView, request: WebResourceRequest): Boolean = runCatching { checkedUrl(request.url.toString()); false }.getOrElse { mutable.value = mutable.value.copy(notice = localized(R.string.local_browser_notice_https_only)); true }
             override fun onPageStarted(v: WebView, url: String?, favicon: Bitmap?) {
                 if (v !== view) return
                 currentRequest = url
@@ -204,12 +206,12 @@ class LocalBrowserRuntime(private val context: Context) {
                 messages.value = (messages.value + "ERROR · " + error.description.toString().take(256)).takeLast(60)
                 if (request.isForMainFrame) { currentRequest = null; mutable.value = mutable.value.copy(notice = error.description.toString(), progress = 100) }
             } }
-            override fun onReceivedSslError(v: WebView, handler: android.webkit.SslErrorHandler, error: android.net.http.SslError) { handler.cancel(); mutable.value = mutable.value.copy(notice = "Certificado HTTPS inválido; conexão cancelada") }
+            override fun onReceivedSslError(v: WebView, handler: android.webkit.SslErrorHandler, error: android.net.http.SslError) { handler.cancel(); mutable.value = mutable.value.copy(notice = localized(R.string.local_browser_notice_ssl)) }
             override fun onRenderProcessGone(v: WebView, detail: RenderProcessGoneDetail): Boolean {
                 if (v !== view) { parked.entries.removeAll { it.value.view === v }; v.destroy(); return true }
                 (v.parent as? ViewGroup)?.removeView(v); v.destroy(); view = null; ready = CompletableDeferred(); onViewChanged?.invoke(null)
                 currentRequest = null
-                mutable.value = mutable.value.copy(notice = "O Android encerrou o renderizador. Toque em Recarregar para restaurar a página.")
+                mutable.value = mutable.value.copy(notice = localized(R.string.local_browser_notice_renderer_gone))
                 return true
             }
 
@@ -241,7 +243,7 @@ class LocalBrowserRuntime(private val context: Context) {
                 mutable.value = mutable.value.copy(permissionOrigin = request.origin.toString(), permissionResources = request.resources.toList())
             }
             override fun onPermissionRequestCanceled(request: PermissionRequest) { if (pendingPermission === request) { pendingPermission = null; mutable.value = mutable.value.copy(permissionOrigin = "", permissionResources = emptyList()) } }
-            override fun onGeolocationPermissionsShowPrompt(origin: String, callback: GeolocationPermissions.Callback) { callback.invoke(origin, false, false); mutable.value = mutable.value.copy(notice = "Localização não foi concedida a este site") }
+            override fun onGeolocationPermissionsShowPrompt(origin: String, callback: GeolocationPermissions.Callback) { callback.invoke(origin, false, false); mutable.value = mutable.value.copy(notice = localized(R.string.local_browser_notice_geo_denied)) }
         }
         browser.setOnTouchListener { _, event -> if (!synthetic && event.actionMasked == MotionEvent.ACTION_DOWN) mutable.value = mutable.value.copy(manual = true); false }
         browser.setDownloadListener { url, _, _, _, _ ->
@@ -325,7 +327,7 @@ class LocalBrowserRuntime(private val context: Context) {
     }
     fun reload(host: Activity) { if (view == null) attach(host) else view?.reload() }
     fun newTab(url: String = "about:blank", owner: String = ""): String {
-        require(mutable.value.tabs.size < 32) { "Feche uma aba antes de abrir outra" }
+        require(mutable.value.tabs.size < 32) { "Close a tab before opening another" }
         val id = UUID.randomUUID().toString(); val tab = Tab(id, checkedUrl(url, true), "", owner=owner)
         mutable.value = mutable.value.copy(tabs = mutable.value.tabs + tab)
         activate(tab)
@@ -360,22 +362,22 @@ class LocalBrowserRuntime(private val context: Context) {
         preferences.all.keys.filter { it.startsWith("js:") }.forEach { edit.remove(it) }
         edit.apply()
         mutable.value = mutable.value.copy(scriptAllowed = false)
-        CookieManager.getInstance().removeAllCookies(null); CookieManager.getInstance().flush(); WebStorage.getInstance().deleteAllData(); mutable.value = mutable.value.copy(notice = "Cookies e armazenamento das sessões do navegador foram apagados") }
+        CookieManager.getInstance().removeAllCookies(null); CookieManager.getInstance().flush(); WebStorage.getInstance().deleteAllData(); mutable.value = mutable.value.copy(notice = localized(R.string.local_browser_notice_cookies_cleared)) }
     fun permission(granted: Boolean) {
         val request = pendingPermission; pendingPermission = null
         if (granted && request != null && origin(request.origin.toString()) == origin(mutable.value.url)) request.grant(request.resources) else request?.deny()
         mutable.value = mutable.value.copy(permissionOrigin = "", permissionResources = emptyList())
     }
     private suspend fun evaluate(script: String): String = withTimeout(12000) { suspendCancellableCoroutine { continuation ->
-        val browser = view ?: error("Navegador não está aberto")
+        val browser = view ?: error("Browser is not open")
         browser.evaluateJavascript(script) { value -> if (continuation.isActive) continuation.resume(value.orEmpty()) }
     } }
     private suspend fun click(selector: String) {
-        val js = """(()=>{const e=document.querySelector(${JSONObject.quote(selector)});if(!e)throw Error('Elemento não encontrado');e.scrollIntoView({block:'center'});const r=e.getBoundingClientRect();if(r.width<=0||r.height<=0)throw Error('Elemento não visível');return JSON.stringify({x:r.x+r.width/2,y:r.y+r.height/2,w:innerWidth});})()"""
-        val encoded = org.json.JSONTokener(evaluate(js)).nextValue() as? String ?: error("Elemento não encontrado ou fora da página")
+        val js = """(()=>{const e=document.querySelector(${JSONObject.quote(selector)});if(!e)throw Error('Element not found');e.scrollIntoView({block:'center'});const r=e.getBoundingClientRect();if(r.width<=0||r.height<=0)throw Error('Element not visible');return JSON.stringify({x:r.x+r.width/2,y:r.y+r.height/2,w:innerWidth});})()"""
+        val encoded = org.json.JSONTokener(evaluate(js)).nextValue() as? String ?: error("Element not found or off the page")
         val rect = JSONObject(encoded); val v = view!!; val ratio = v.width / rect.getDouble("w")
         val x = (rect.getDouble("x") * ratio).toFloat(); val y = (rect.getDouble("y") * ratio).toFloat()
-        require(x >= 0 && x < v.width && y >= 0 && y < v.height) { "Elemento fora da área visível" }
+        require(x >= 0 && x < v.width && y >= 0 && y < v.height) { "Element outside the visible area" }
         synthetic = true
         try {
             val time = SystemClock.uptimeMillis()
@@ -401,15 +403,15 @@ class LocalBrowserRuntime(private val context: Context) {
             return JSONObject().put("history",JSONArray((0 until items.length()).map { items.getJSONObject(it) }
                 .filter { it.optString("owner")==owner }.map { it.apply { remove("owner") } }))
         }
-        check(!snapshot.manual) { "Controle manual ativo. Devolva o controle à IA no navegador." }
+        check(!snapshot.manual) { "Manual control is active. Return control to the AI in the browser." }
         if (method == "browser_close") {
-            check(downloads==0) { "Aguarde as transferências antes de fechar o navegador" }
+            check(downloads==0) { "Wait for transfers before closing the browser" }
             if (own.size==snapshot.tabs.size) release()
             else own.sortedBy { it.id==snapshot.active }.forEach { closeTab(it.id) }
             return JSONObject().put("closed",true).put("released",own.size==snapshot.tabs.size)
         }
         if (method!="browser_open" && method!="browser_tab") {
-            check(active!=null) { "Abra uma página ou selecione uma aba desta conversa." }
+            check(active!=null) { "Open a page or select a tab in this conversation." }
             if (view == null) ensureBrowser(activity)
         }
         when (method) {
@@ -429,25 +431,25 @@ class LocalBrowserRuntime(private val context: Context) {
                     if (args.getString("action")=="select") select(tab.id) else closeTab(tab.id)
                 }
                 "new" -> newTab(args.optString("url","about:blank"),owner)
-                else -> error("Ação de aba inválida")
+                else -> error("Invalid tab action")
             }
             "browser_inspect" -> {
                 val selector = JSONObject.quote(args.optString("selector", "body"))
                 val offset = args.optInt("text_offset", 0).coerceIn(0, 10000000)
                 val elementOffset = args.optInt("element_offset", 0).coerceIn(0, 100000)
-                val raw = evaluate("""(()=>{const root=document.querySelector($selector);if(!root)throw Error('Elemento não encontrado');const text=root.innerText||'';const elements=root.querySelectorAll('a,button,input,textarea,select,[role=button]');return JSON.stringify({url:location.href,title:document.title,text:text.slice($offset,$offset+24000),text_offset:$offset,total_text_length:text.length,next_text_offset:$offset+24000<text.length?$offset+24000:null,total_elements:elements.length,element_offset:$elementOffset,elements:Array.prototype.slice.call(elements,$elementOffset,$elementOffset+120).map((e,i)=>({index:i+$elementOffset,tag:e.tagName,text:(e.innerText||e.getAttribute('aria-label')||'').slice(0,160),id:e.id,name:e.getAttribute('name'),type:e.getAttribute('type'),href:e.href||null,selector:e.id?'#'+CSS.escape(e.id):'body '+Array.from((function*(n){while(n&&n!==document.body){yield n;n=n.parentElement}})(e)).reverse().map(n=>n.tagName.toLowerCase()+':nth-of-type('+(Array.from(n.parentElement.children).filter(c=>c.tagName===n.tagName).indexOf(n)+1)+')').join(' > ')}))});})()""")
-                val text = org.json.JSONTokener(raw).nextValue() as? String ?: error("A página ainda não disponibilizou o DOM")
+                val raw = evaluate("""(()=>{const root=document.querySelector($selector);if(!root)throw Error('Element not found');const text=root.innerText||'';const elements=root.querySelectorAll('a,button,input,textarea,select,[role=button]');return JSON.stringify({url:location.href,title:document.title,text:text.slice($offset,$offset+24000),text_offset:$offset,total_text_length:text.length,next_text_offset:$offset+24000<text.length?$offset+24000:null,total_elements:elements.length,element_offset:$elementOffset,elements:Array.prototype.slice.call(elements,$elementOffset,$elementOffset+120).map((e,i)=>({index:i+$elementOffset,tag:e.tagName,text:(e.innerText||e.getAttribute('aria-label')||'').slice(0,160),id:e.id,name:e.getAttribute('name'),type:e.getAttribute('type'),href:e.href||null,selector:e.id?'#'+CSS.escape(e.id):'body '+Array.from((function*(n){while(n&&n!==document.body){yield n;n=n.parentElement}})(e)).reverse().map(n=>n.tagName.toLowerCase()+':nth-of-type('+(Array.from(n.parentElement.children).filter(c=>c.tagName===n.tagName).indexOf(n)+1)+')').join(' > ')}))});})()""")
+                val text = org.json.JSONTokener(raw).nextValue() as? String ?: error("The page has not exposed the DOM yet")
                 return JSONObject(text)
             }
             "browser_click" -> click(args.getString("selector"))
-            "browser_fill" -> { val raw = evaluate("""(()=>{const e=document.querySelector(${JSONObject.quote(args.getString("selector"))});if(!e)return 'Elemento não encontrado';if(e.type==='file')return 'Use browser_upload';if(e.disabled||e.readOnly||(!['INPUT','TEXTAREA','SELECT'].includes(e.tagName)&&!e.isContentEditable))return 'Elemento não editável';const value=${JSONObject.quote(args.getString("text"))};const p=e.tagName==='TEXTAREA'?HTMLTextAreaElement.prototype:e.tagName==='SELECT'?HTMLSelectElement.prototype:HTMLInputElement.prototype;const setter=Object.getOwnPropertyDescriptor(p,'value')?.set;if(e.isContentEditable)e.textContent=value;else if(setter)setter.call(e,value);else return 'Elemento não editável';e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}));return 'preenchido';})()"""); check(org.json.JSONTokener(raw).nextValue() == "preenchido") { "Elemento não encontrado ou inválido; use browser_upload para arquivos" }; return JSONObject().put("result", "preenchido") }
+            "browser_fill" -> { val raw = evaluate("""(()=>{const e=document.querySelector(${JSONObject.quote(args.getString("selector"))});if(!e)return 'Element not found';if(e.type==='file')return 'Use browser_upload';if(e.disabled||e.readOnly||(!['INPUT','TEXTAREA','SELECT'].includes(e.tagName)&&!e.isContentEditable))return 'Element not editable';const value=${JSONObject.quote(args.getString("text"))};const p=e.tagName==='TEXTAREA'?HTMLTextAreaElement.prototype:e.tagName==='SELECT'?HTMLSelectElement.prototype:HTMLInputElement.prototype;const setter=Object.getOwnPropertyDescriptor(p,'value')?.set;if(e.isContentEditable)e.textContent=value;else if(setter)setter.call(e,value);else return 'Element not editable';e.dispatchEvent(new Event('input',{bubbles:true}));e.dispatchEvent(new Event('change',{bubbles:true}));return 'filled';})()"""); check(org.json.JSONTokener(raw).nextValue() == "filled") { "Element not found or invalid; use browser_upload for files" }; return JSONObject().put("result", "filled") }
             "browser_scroll" -> { val x = args.optInt("x", 0).coerceIn(-20000, 20000); val y = args.optInt("y", 600).coerceIn(-20000, 20000); evaluate("window.scrollBy($x,$y); 'scrolled'") }
             "browser_javascript" -> return JSONObject().put("result", inspect(origin(mutable.value.url), "js", args.getString("script"), true))
             "browser_devtools" -> {
                 val panel = args.getString("panel")
                 if (panel == "console") {
                     val site = origin(mutable.value.url)
-                    check(site.isNotEmpty() && site == origin(view?.url.orEmpty()) && scriptAllowed(mutable.value.url)) { "Autorize o JavaScript da IA para este site em DevTools." }
+                    check(site.isNotEmpty() && site == origin(view?.url.orEmpty()) && scriptAllowed(mutable.value.url)) { "Authorize AI JavaScript for this site in DevTools." }
                     return JSONObject().put("result", JSONArray(messages.value.takeLast(30)))
                 }
                 require(panel in setOf("page", "dom", "network", "issues"))
@@ -474,21 +476,21 @@ class LocalBrowserRuntime(private val context: Context) {
                 try {
                     val canvas = android.graphics.Canvas(bitmap); canvas.scale(scale, scale); v.draw(canvas)
                     val file = File(context.cacheDir, "agent-browser-screen-${UUID.randomUUID()}.png")
-                    withContext(Dispatchers.IO) { file.outputStream().use { check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) { "Não foi possível codificar a screenshot" } } }
+                    withContext(Dispatchers.IO) { file.outputStream().use { check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it)) { "Couldn't encode the screenshot" } } }
                     return JSONObject().put("screenshotPath", file.path)
                 } finally { bitmap.recycle() }
             }
             "browser_upload" -> {
                 val root = File(args.getString("project_directory"))
                 val source = ChatTransfer.source(root, args.getString("path"))
-                require(source.length() <= (1024L * 1024 * 1024)) { "O arquivo deve ter até 1 GiB" }
+                require(source.length() <= (1024L * 1024 * 1024)) { "The file must be at most 1 GiB" }
                 pendingChooser?.onReceiveValue(null); pendingChooser = null
                 suppressPicker = true
                 try {
                     click(args.optString("selector", "input[type=file]"))
                     withTimeout(8000) { while (pendingChooser == null) delay(16) }
                 } finally { suppressPicker = false }
-                check(pendingChooser != null) { "O site não abriu um seletor de arquivo; inspecione a página e tente novamente" }
+                check(pendingChooser != null) { "The site did not open a file picker; inspect the page and try again" }
                 prepareUpload(source.name, source.length()) { ChatTransfer.source(root,source.path).inputStream() }
             }
             "browser_download" -> return download(args.getString("url"), args.getString("project_directory"))
@@ -516,7 +518,7 @@ class LocalBrowserRuntime(private val context: Context) {
         if (uri == null) { pendingChooser?.onReceiveValue(null); pendingChooser = null; return }
         var name = "document"; var size = -1L
         context.contentResolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME, android.provider.OpenableColumns.SIZE), null, null, null)?.use { if (it.moveToFirst()) { name = it.getString(0); size = it.getLong(1) } }
-        prepareUpload(name, size) { context.contentResolver.openInputStream(uri) ?: error("Não foi possível abrir o documento") }
+        prepareUpload(name, size) { context.contentResolver.openInputStream(uri) ?: error("Couldn't open the document") }
     }
     private suspend fun prepareUpload(name: String, size: Long, input: () -> java.io.InputStream) {
         val originalOrigin = origin(mutable.value.url)
@@ -531,11 +533,11 @@ class LocalBrowserRuntime(private val context: Context) {
             } catch (e: Exception) { file.delete(); throw e }
             digest.digest().joinToString("") { "%02x".format(it) }
         }
-        if (pendingChooser !== chooser || chooser == null || originalOrigin != origin(mutable.value.url)) { file.delete(); error("A página mudou antes da autorização; nenhum arquivo foi enviado") }
+        if (pendingChooser !== chooser || chooser == null || originalOrigin != origin(mutable.value.url)) { file.delete(); error("The page changed before authorization; no file was sent") }
         grants[id] = file; grantNames[id] = name; pendingGrant = id
         mutable.value = mutable.value.copy(approval = Approval(id, name, file.length(), originalOrigin, hash))
     }
-    fun uploadFile(id: String): File { check(id != pendingGrant) { "O usuário ainda não autorizou o envio" }; return grants[id]?.takeIf { it.isFile } ?: throw java.io.FileNotFoundException("Autorização de arquivo expirada") }
+    fun uploadFile(id: String): File { check(id != pendingGrant) { "The user has not authorized this upload yet" }; return grants[id]?.takeIf { it.isFile } ?: throw java.io.FileNotFoundException("File authorization expired") }
     fun uploadName(id: String): String { uploadFile(id); return grantNames[id].orEmpty().ifBlank { "document" } }
     fun uploadMime(id: String): String = android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(uploadName(id).substringAfterLast('.', "").lowercase()) ?: "application/octet-stream"
     fun approveUpload(allow: Boolean) {
@@ -548,7 +550,7 @@ class LocalBrowserRuntime(private val context: Context) {
         mutable.value = mutable.value.copy(approval = null, notice = if (allowed) "Arquivo autorizado para este site" else "Envio recusado")
     }
     private suspend fun download(value: String, directory: String): JSONObject {
-        check(downloads < 3) { "Já há 3 downloads em andamento; aguarde uma transferência terminar" }
+        check(downloads < 3) { "There are already 3 downloads running; wait for a transfer to finish" }
         val url = checkedUrl(value)
         // Authorization is performed by the main process. SharedPreferences can be stale in :browser.
         val project = ChatTransfer.directory(File(directory), ".")
@@ -568,7 +570,7 @@ class LocalBrowserRuntime(private val context: Context) {
                     val candidate = client.newCall(request).execute()
                     if (candidate.code !in listOf(301, 302, 303, 307, 308)) { response = candidate; break }
                     val location = candidate.header("Location"); candidate.close()
-                    check(location != null && redirect < 8) { "Redirecionamento inválido ou excessivo" }
+                    check(location != null && redirect < 8) { "Invalid or excessive redirect" }
                     target = checkedUrl(java.net.URI(target).resolve(location).toString())
                 }
                 checkNotNull(response).use { response ->
@@ -615,7 +617,7 @@ class LocalBrowserRuntime(private val context: Context) {
             if (blank && value == "about:blank") return value
             require(value.length <= 8192)
             val uri = java.net.URI(value); val host = uri.host.orEmpty().lowercase()
-            require(uri.userInfo == null && host.isNotBlank() && (uri.scheme == "https" || (uri.scheme == "http" && host in listOf("localhost", "127.0.0.1", "::1", "[::1]")))) { "Use uma URL HTTPS válida" }
+            require(uri.userInfo == null && host.isNotBlank() && (uri.scheme == "https" || (uri.scheme == "http" && host in listOf("localhost", "127.0.0.1", "::1", "[::1]")))) { "Use a valid HTTPS URL" }
             return value
         }
     }

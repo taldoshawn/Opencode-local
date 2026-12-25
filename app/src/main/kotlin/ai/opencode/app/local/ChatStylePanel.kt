@@ -1,6 +1,9 @@
 package ai.opencode.app.local
 
+import ai.opencode.app.R
+import ai.opencode.core.strings.localized
 import ai.opencode.feature.settings.*
+import androidx.compose.ui.res.stringResource
 import android.graphics.*
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -39,14 +42,14 @@ internal fun ChatStylePanel() {
                         decoder.allocator=ImageDecoder.ALLOCATOR_SOFTWARE
                     }
                 }
-                message="Ajuste e toque em Aplicar."
-            } catch (_: java.io.IOException) { message="Não foi possível abrir essa imagem." }
-              catch (_: SecurityException) { message="Escolha uma imagem acessível." }
-              catch (_: IllegalArgumentException) { message="Formato de imagem inválido." }
+                message=localized(R.string.local_ui_adjust_and_apply)
+            } catch (_: java.io.IOException) { message=localized(R.string.local_ui_image_open_failed) }
+              catch (_: SecurityException) { message=localized(R.string.local_ui_image_pick_accessible) }
+              catch (_: IllegalArgumentException) { message=localized(R.string.local_ui_image_format_invalid) }
             finally { busy=false }
         }
     }
-    SettingsButtonRow(title="Escolher foto do aparelho",enabled=!busy,onClick={ select.launch("image/*") })
+    SettingsButtonRow(title=stringResource(R.string.local_ui_choose_device_photo),enabled=!busy,onClick={ select.launch("image/*") })
     val original=preview
     val filtered by produceState<Bitmap?>(null,original,blur,light) {
         value=null
@@ -66,17 +69,17 @@ internal fun ChatStylePanel() {
     }
     Column(Modifier.padding(16.dp)) {
         filtered?.let { androidx.compose.foundation.Image(it.asImageBitmap(),null,Modifier.fillMaxWidth().height(148.dp),alpha=alpha,contentScale=ContentScale.Crop) }
-        Text("Opacidade · ${(alpha*100).toInt()}%")
+        Text(stringResource(R.string.local_ui_opacity_percent,(alpha*100).toInt()))
         Slider(value=alpha,onValueChange={alpha=it},enabled=!busy)
         if(original!=null) {
-            Text("Brilho · ${(light*100).toInt()}%")
+            Text(stringResource(R.string.local_ui_brightness_percent,(light*100).toInt()))
             Slider(value=light,onValueChange={light=it},valueRange=.1f..1.5f,enabled=!busy)
-            Text("Desfoque · ${(blur*100).toInt()}%")
+            Text(stringResource(R.string.local_ui_blur_percent,(blur*100).toInt()))
             Slider(value=blur,onValueChange={blur=it},enabled=!busy)
         }
         if(message.isNotEmpty()) Text(message,style=SettingsText.summary)
     }
-    SettingsButtonRow(title="Aplicar ao chat",enabled=!busy && (filtered!=null || (original==null && file.exists())),onClick={
+    SettingsButtonRow(title=stringResource(R.string.local_ui_apply_to_chat),enabled=!busy && (filtered!=null || (original==null && file.exists())),onClick={
         val result=filtered
         scope.launch {
             busy=true
@@ -89,15 +92,15 @@ internal fun ChatStylePanel() {
                     } finally { tmp.delete() }
                 }
                 prefs.edit().putFloat("opacity",alpha).putLong("revision",System.currentTimeMillis()).apply()
-                message="Fundo aplicado."
-            } catch (_: java.io.IOException) { message="Falha ao salvar a imagem." }
+                message=localized(R.string.local_ui_background_applied)
+            } catch (_: java.io.IOException) { message=localized(R.string.local_ui_image_save_failed) }
             finally { busy=false }
         }
     })
-    SettingsButtonRow(title="Remover imagem",enabled=!busy,onClick={
+    SettingsButtonRow(title=stringResource(R.string.local_ui_remove_image),enabled=!busy,onClick={
         if(!file.exists() || file.delete()) {
             prefs.edit().clear().putLong("revision",0).apply()
-            preview=null; alpha=.24f; light=1f; blur=0f; message="Fundo padrão restaurado."
-        } else message="Falha ao remover a imagem."
+            preview=null; alpha=.24f; light=1f; blur=0f; message=localized(R.string.local_ui_background_restored)
+        } else message=localized(R.string.local_ui_image_remove_failed)
     })
 }

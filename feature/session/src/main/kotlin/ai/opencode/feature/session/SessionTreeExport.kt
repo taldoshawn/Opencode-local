@@ -1,5 +1,6 @@
 package ai.opencode.feature.session
 
+import ai.opencode.core.strings.localized
 import ai.opencode.server.OpenCodeClient
 import ai.opencode.server.OpenCodeServer
 import kotlinx.coroutines.CancellationException
@@ -47,7 +48,7 @@ object SessionTreeExport {
                     check(session.id == child && session.parentID == parent)
                     val source = Json.parseToJsonElement(client.exportSession(server,child).decodeToString()).jsonObject
                     val transfer = source["data"] as? JsonObject ?: source
-                    val rows = transfer["messages"] as? JsonArray ?: error("Sem histórico")
+                    val rows = transfer["messages"] as? JsonArray ?: error(localized(R.string.session_export_no_history))
                     check((transfer["info"] as? JsonObject)?.string("id") == child)
                     enqueue(child,rows)
                     note("Início do subagente $child · sessão de origem $parent")

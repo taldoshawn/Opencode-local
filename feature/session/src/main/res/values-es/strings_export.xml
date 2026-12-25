@@ -1,0 +1,4 @@
+<resources>
+    <string name="session_export_no_history">Sin historial</string>
+    <string name="session_generation_rate">%1$s tok/s · media</string>
+</resources>

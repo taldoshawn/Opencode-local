@@ -1,6 +1,8 @@
 package ai.opencode.app.local
 
+import ai.opencode.app.R
 import ai.opencode.core.io.readUpToCompat
+import ai.opencode.core.strings.localized
 
 import ai.opencode.core.dependencies.AppContext
 import ai.opencode.core.dependencies.DependencyKey
@@ -43,7 +45,7 @@ class LocalApkLint(
         secrets.set(entries.toString())
     }
     private fun readToken(id:String):String = JSONObject(secrets.value).optString(id)
-        .also { check(it.isNotEmpty()) { "Credencial de tarefa indisponível" } }
+        .also { check(it.isNotEmpty()) { localized(R.string.local_apklint_credential_unavailable) } }
     private val mutable = MutableStateFlow<List<JobInfo>>(emptyList())
     val state = mutable.asStateFlow()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -57,7 +59,7 @@ class LocalApkLint(
         tasks[id] = task
         task.invokeOnCompletion {
             if (task.isCancelled && tasks[id] === task && current(id).stage in setOf("preparing","uploading","processing","downloading","extracting"))
-                fail(id, CancellationException("Operação cancelada"))
+                fail(id, CancellationException(localized(R.string.local_apklint_cancelled)))
             activeCalls.remove(task)
             tasks.remove(id, task)
         }
@@ -120,52 +122,52 @@ class LocalApkLint(
         val projects = File(context.noBackupFilesDir, "standalone/projects").canonicalFile
         val project = (if (projectDirectory == ".") File(projects, LocalDeviceSettings(context).project)
             else projects.resolve(projectDirectory)).canonicalFile
-        require(project.isDirectory && project != projects && ChatDirectories(context).approved(project)) { "Informe o diretório real do projeto atual dentro de projects" }
+        require(project.isDirectory && project != projects && ChatDirectories(context).approved(project)) { localized(R.string.local_apklint_select_project_dir) }
         val file = ChatTransfer.source(project,path)
         require(file.toPath().startsWith(project.toPath())) {
-            "Selecione um APK dentro da pasta do chat"
+            localized(R.string.local_apklint_select_apk_in_chat)
         }
-        require(file.isFile && file.extension.equals("apk", true) && file.length() in 1..MAX_APK) { "Selecione um APK válido de até 500 MiB" }
+        require(file.isFile && file.extension.equals("apk", true) && file.length() in 1..MAX_APK) { localized(R.string.local_apklint_select_valid_apk) }
         val id = UUID.randomUUID().toString()
         val initial = JobInfo(id, file.name, project.path, file.length(), "", "preparing", total = file.length())
         synchronized(this@LocalApkLint) {
-            check(mutable.value.none { it.stage !in setOf("done", "failed", "denied", "interrupted") }) { "Há uma tarefa Toolvito em andamento; aguarde para respeitar o serviço" }
+            check(mutable.value.none { it.stage !in setOf("done", "failed", "denied", "interrupted") }) { localized(R.string.local_apklint_task_in_progress) }
             publish(initial)
         }
         track(id, scope.launch {
             try {
                 val snapshot = File(folder, "$id.apk")
-                require(folder.usableSpace > file.length() + 64L * 1024 * 1024) { "Espaço insuficiente para preparar uma cópia autorizável do APK" }
+                require(folder.usableSpace > file.length() + 64L * 1024 * 1024) { localized(R.string.local_apklint_no_space_prepare) }
                 val digest = MessageDigest.getInstance("SHA-256")
                 var copied = 0L
                 ChatTransfer.source(project,file.path).inputStream().use { input -> snapshot.outputStream().use { output ->
                     val buffer = ByteArray(65536)
                     while (true) { ensureActive(); val n = input.read(buffer); if (n < 0) break; copied += n; require(copied <= MAX_APK); digest.update(buffer, 0, n); output.write(buffer, 0, n); progress(id, copied, file.length()) }
                 } }
-                require(copied == initial.size) { "O arquivo mudou durante a preparação" }
+                require(copied == initial.size) { localized(R.string.local_apklint_file_changed_preparing) }
                 java.util.zip.ZipFile(snapshot).use { archive ->
                     val manifest = archive.getEntry("AndroidManifest.xml")
-                    require(manifest != null && !manifest.isDirectory && manifest.size in 1..16777216) { "APK inválido: AndroidManifest.xml ausente ou inválido" }
+                    require(manifest != null && !manifest.isDirectory && manifest.size in 1..16777216) { localized(R.string.local_apklint_manifest_invalid) }
                 }
                 val hash = digest.digest().joinToString("") { "%02x".format(it) }
-                publish(current(id).copy(stage = "awaiting_authorization", sha256 = hash, bytes = copied, detail = "Autorize no aplicativo o envio deste arquivo ao Toolvito. Motor: jadx; saída: Download ZIP. https://toolvito.com/terms/"))
+                publish(current(id).copy(stage = "awaiting_authorization", sha256 = hash, bytes = copied, detail = localized(R.string.local_apklint_authorize_detail)))
             } catch (e: Exception) { fail(id, e) }
         })
         runCatching { context.startActivity(Intent(context, LocalTransfersActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-        toJson(initial.copy(detail = "Abra Transferências no app para autorizar. Consulte apklint_status com o id recebido.")).toString()
+        toJson(initial.copy(detail = localized(R.string.local_apklint_open_transfers_detail))).toString()
     }
     @Synchronized fun authorize(id: String, allowed: Boolean) {
         val info = current(id)
         if (info.stage != "awaiting_authorization") return
-        if (!allowed) { publish(info.copy(stage = "denied", detail = "Envio não autorizado")); File(folder, "$id.apk").delete(); return }
+        if (!allowed) { publish(info.copy(stage = "denied", detail = localized(R.string.local_apklint_upload_denied))); File(folder, "$id.apk").delete(); return }
         publish(info.copy(stage = "uploading", bytes = 0, total = info.size))
-        track(id, scope.launch { try { execute(id) } catch (e: CancellationException) { fail(id, IllegalStateException("Tarefa interrompida; o serviço pode já ter recebido o arquivo")) } catch (e: Exception) { fail(id, e) } })
+        track(id, scope.launch { try { execute(id) } catch (e: CancellationException) { fail(id, IllegalStateException(localized(R.string.local_apklint_interrupted_maybe_received))) } catch (e: Exception) { fail(id, e) } })
     }
     @Synchronized fun cancel(id: String) {
         val info = current(id)
         if (info.stage == "awaiting_authorization") { authorize(id, false); return }
         if (id in recoverableWaits) {
-            publish(info.copy(detail = "Operação cancelada"))
+            publish(info.copy(detail = localized(R.string.local_apklint_cancelled)))
             recoverableWaits.remove(id)
             return
         }
@@ -178,11 +180,11 @@ class LocalApkLint(
         val job = current(id)
         val message = when (e) {
             is ApiFailure -> e.message
-            is java.net.SocketTimeoutException -> "Tempo limite de conexão"
+            is java.net.SocketTimeoutException -> localized(R.string.local_apklint_timeout_label)
             is java.io.IOException -> e.javaClass.simpleName
             else -> e.message?.replace(Regex("https?://[^ ]+"), "[URL]")
         }
-        val failed = job.copy(stage = if (tasks[id]?.isCancelled == true) "interrupted" else "failed", detail = (job.stage + " · " + (message ?: "Erro")).take(500)); runCatching { publish(failed) }.onFailure { publish(failed, persist = false) }; File(folder, "$id.apk").delete(); File(folder, "$id.zip").delete() }
+        val failed = job.copy(stage = if (tasks[id]?.isCancelled == true) "interrupted" else "failed", detail = (job.stage + " · " + (message ?: localized(R.string.local_apklint_error_fallback))).take(500)); runCatching { publish(failed) }.onFailure { publish(failed, persist = false) }; File(folder, "$id.apk").delete(); File(folder, "$id.zip").delete() }
     private fun progress(id: String, bytes: Long, total: Long) {
         val now = System.currentTimeMillis()
         if (now - lastProgress < 250 && bytes != total) return
@@ -216,7 +218,7 @@ class LocalApkLint(
         require(uri.scheme=="https" && uri.rawUserInfo==null && uri.fragment==null && uri.port in listOf(-1,443))
         val own=uri.host=="api.toolvito.com" && uri.rawPath.matches(Regex("/v1/$purpose/[A-Za-z0-9._~%=-]+"))
         val bucket=purpose=="upload" && uri.host=="1af45d70c402307304b4e63099d11b86.r2.cloudflarestorage.com" && uri.path.length>1
-        require(own || bucket) { "Endereço de transferência inválido" }
+        require(own || bucket) { localized(R.string.local_apklint_transfer_address_invalid) }
         return uri.toASCIIString()
     }
     private suspend fun execute(id:String) {
@@ -233,7 +235,7 @@ class LocalApkLint(
                 hash.update(buffer,0,n)
             }
         }
-        require(hash.digest().joinToString("") { "%02x".format(it) }==info.sha256) { "O arquivo mudou após a confirmação" }
+        require(hash.digest().joinToString("") { "%02x".format(it) }==info.sha256) { localized(R.string.local_apklint_file_changed_after_confirm) }
         val description=JSONObject().put("name",info.file).put("bytes",info.size).put("sha256",info.sha256)
         val prepared=json("$API/v1/jobs",JSONObject().put("mode","apk-decompiler").put("tool_id","T3015")
             .put("options",JSONObject().put("engine","jadx").put("deobfuscate",false))
@@ -266,7 +268,7 @@ class LocalApkLint(
                     when(key.lowercase()) {
                         "content-length" -> require(headers.getLong(key)==length)
                         "content-type","x-amz-meta-toolvito-sha256","x-amz-checksum-sha256" -> builder.header(key,headers.getString(key))
-                        else -> error("Cabeçalho de envio inválido")
+                        else -> error(localized(R.string.local_apklint_upload_header_invalid))
                     }
                 }
             }
@@ -304,7 +306,7 @@ class LocalApkLint(
         val info = current(id)
         if (id !in recoverableWaits || !canStartTransfer()) return
         if (runCatching { readToken(id) }.isFailure) {
-            publish(info.copy(detail = "Credencial de tarefa indisponível"))
+            publish(info.copy(detail = localized(R.string.local_apklint_credential_unavailable)))
             recoverableWaits.remove(id)
             return
         }
@@ -314,8 +316,8 @@ class LocalApkLint(
 
     @Synchronized fun resume(id: String) {
         val info = current(id)
-        check(info.resumeAllowed && info.stage in setOf("failed","interrupted")) { "A tarefa não permite retomada" }
-        check(canStartTransfer()) { "Há outra transferência ativa ou aguardando autorização" }
+        check(info.resumeAllowed && info.stage in setOf("failed","interrupted")) { localized(R.string.local_apklint_resume_not_allowed) }
+        check(canStartTransfer()) { localized(R.string.local_apklint_another_transfer) }
         require(info.remoteID.matches(REMOTE_ID))
         publish(info.copy(stage = "processing", detail = ""))
         recoverableWaits.remove(id)
@@ -360,22 +362,22 @@ class LocalApkLint(
         val zip = File(folder, "$id.zip")
         publish(current(id).copy(stage = "downloading", bytes = 0, total = 0))
         call(Request.Builder().url(checkedUrl(download.getString("url"),"download")).build()).use { response ->
-            check(response.isSuccessful) { "Falha ao baixar ZIP: HTTP ${response.code}" }
+            check(response.isSuccessful) { localized(R.string.local_apklint_download_failed, response.code) }
             val total = expected; var received = 0L
             response.body.byteStream().use { input -> zip.outputStream().use { output ->
                 val buffer = ByteArray(65536)
-                while (true) { currentCoroutineContext().ensureActive(); val n = input.read(buffer); if (n < 0) break; received += n; require(received <= expected && folder.usableSpace > 32L * 1024 * 1024) { "ZIP excede espaço disponível ou tamanho informado" }; digest.update(buffer,0,n); output.write(buffer, 0, n); progress(id, received, total) }
+                while (true) { currentCoroutineContext().ensureActive(); val n = input.read(buffer); if (n < 0) break; received += n; require(received <= expected && folder.usableSpace > 32L * 1024 * 1024) { localized(R.string.local_apklint_zip_too_large_space) }; digest.update(buffer,0,n); output.write(buffer, 0, n); progress(id, received, total) }
             } }
         }
-        require(zip.length()==expected && digest.digest().joinToString("") { "%02x".format(it) }==archive.getString("sha256")) { "ZIP incompleto ou alterado" }
+        require(zip.length()==expected && digest.digest().joinToString("") { "%02x".format(it) }==archive.getString("sha256")) { localized(R.string.local_apklint_zip_incomplete) }
         publish(current(id).copy(stage = "extracting", bytes = 0, total = 0))
         val project = File(info.project).canonicalFile
-        require(ChatDirectories(context).approved(project)) { "O diretório do projeto mudou" }
+        require(ChatDirectories(context).approved(project)) { localized(R.string.local_apklint_project_dir_changed) }
         val partial = File(project, ".apklint-$id.partial")
         val destination = File(project, "decompiled-${id.take(8)}")
         try {
             SecureZipExtraction.extract(zip, partial) { bytes, entries ->
-                check(coroutineJob.isActive) { "Extração cancelada" }; progress(id, bytes, 0)
+                check(coroutineJob.isActive) { localized(R.string.local_apklint_extract_cancelled) }; progress(id, bytes, 0)
             }
             var javaFiles = 0
             var example: String? = null
@@ -386,10 +388,10 @@ class LocalApkLint(
                     if (example == null) example = source.relativeTo(partial).invariantSeparatorsPath
                 }
             }
-            require(javaFiles > 0) { "O ZIP recebido não contém fontes Java não vazios. Não foi possível confirmar o resultado do JADX." }
-            check(!destination.exists() && partial.renameTo(destination)) { "Não foi possível finalizar a pasta descompilada" }
+            require(javaFiles > 0) { localized(R.string.local_apklint_no_java_sources) }
+            check(!destination.exists() && partial.renameTo(destination)) { localized(R.string.local_apklint_finish_failed) }
             rememberToken(id,null)
-            publish(current(id).copy(stage = "done", resumeAllowed = false, result = destination.path, detail = "JADX extraiu $javaFiles arquivo(s) Java. Verifique o conteúdo de $example"))
+            publish(current(id).copy(stage = "done", resumeAllowed = false, result = destination.path, detail = localized(R.string.local_apklint_done_detail, javaFiles, example)))
         } finally { zip.delete(); if (partial.exists()) partial.deleteRecursively() }
     }
     companion object Key : DependencyKey<LocalApkLint> {

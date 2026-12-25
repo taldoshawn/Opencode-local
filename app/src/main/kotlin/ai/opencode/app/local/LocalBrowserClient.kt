@@ -22,7 +22,7 @@ class LocalBrowserClient(private val context: Context) {
     })
     private val connection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, binder: IBinder?) { remote = Messenger(binder); connected?.complete(Unit) }
-        override fun onServiceDisconnected(name: ComponentName?) { remote = null; connected = CompletableDeferred(); pending.values.forEach { it.completeExceptionally(IllegalStateException("Navegador interrompido; arquivos do projeto foram preservados")) }; pending.clear() }
+        override fun onServiceDisconnected(name: ComponentName?) { remote = null; connected = CompletableDeferred(); pending.values.forEach { it.completeExceptionally(IllegalStateException("Browser interrupted; project files were preserved")) }; pending.clear() }
         override fun onBindingDied(name: ComponentName?) { release() }
     }
     suspend fun execute(method: String, arguments: JSONObject): JSONObject = withContext(Dispatchers.Main) {
@@ -30,7 +30,7 @@ class LocalBrowserClient(private val context: Context) {
             val remaining = reopenAfter - SystemClock.elapsedRealtime(); if (remaining > 0) delay(remaining)
             connected = CompletableDeferred()
             bound = context.bindService(Intent(context, LocalBrowserService::class.java), connection, Context.BIND_AUTO_CREATE)
-            check(bound) { "Não foi possível iniciar o navegador" }
+            check(bound) { "Couldn't start the browser" }
         }
         if (remote == null) withTimeout(20000) { connected!!.await() }
         val id = UUID.randomUUID().toString(); val result = CompletableDeferred<JSONObject>(); pending[id] = result
@@ -47,7 +47,7 @@ class LocalBrowserClient(private val context: Context) {
         remote = null
         if (bound) runCatching { context.unbindService(connection) }
         bound = false; connected?.cancel(); connected = null
-        pending.values.forEach { it.completeExceptionally(IllegalStateException("Navegador fechado para liberar memória")) }; pending.clear()
+        pending.values.forEach { it.completeExceptionally(IllegalStateException("Browser closed to free memory")) }; pending.clear()
     }
     companion object Key : DependencyKey<LocalBrowserClient> {
         const val REQUEST = 1; const val CLOSED = 2

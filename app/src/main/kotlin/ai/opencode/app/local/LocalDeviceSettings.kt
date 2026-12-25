@@ -1,5 +1,7 @@
 package ai.opencode.app.local
 
+import ai.opencode.app.R
+import ai.opencode.core.strings.localized
 import ai.opencode.server.model.HarnessEffort
 import android.content.Context
 import android.os.Environment
@@ -14,7 +16,7 @@ class LocalDeviceSettings(private val context: Context) {
         check(ChatDirectories(context).approved(folder))
         return ChatTransfer.source(folder,path)
     }
-    val languages = listOf("Português (Brasil)", "Automático", "English")
+    val languages = listOf("Português (Brasil)", "Automático", "English", "Español")
     private val effortPath = "home/.config/opencode/harness-effort"
     fun harnessEffortFile(): File = files.resolve(effortPath)
 
@@ -51,11 +53,11 @@ class LocalDeviceSettings(private val context: Context) {
     fun nativeConfiguration(): JSONObject {
         val file = files.resolve("home/.config/opencode/android-settings.json")
         if (!file.exists()) return JSONObject()
-        require(file.length() <= 65536) { "Configuração Android excede 64 KiB" }
+        require(file.length() <= 65536) { localized(R.string.local_device_config_too_large) }
         return JSONObject(file.readText())
     }
     fun saveNativeConfiguration(model: String, agent: String) {
-        require(model.isEmpty() || model.matches(Regex("[^/#\\s]+/[^#\\s]+(?:#[^#\\s]+)?"))) { "Use provedor/modelo ou provedor/modelo#variante" }
+        require(model.isEmpty() || model.matches(Regex("[^/#\\s]+/[^#\\s]+(?:#[^#\\s]+)?"))) { localized(R.string.local_device_model_format) }
         require(agent.length <= 128 && '\n' !in agent)
         val value = nativeConfiguration()
         if (model.isEmpty()) value.remove("model") else value.put("model", model)

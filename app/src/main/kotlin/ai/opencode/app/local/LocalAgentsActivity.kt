@@ -33,12 +33,12 @@ class LocalAgentsActivity : ComponentActivity() {
     private var busy by mutableStateOf(false)
     private var deleting by mutableStateOf<LocalAgentFiles.Agent?>(null)
     private val templates=listOf(
-        Triple("arquiteto","Arquitetura","Mapeie os módulos envolvidos, limites e dependências. Proponha etapas pequenas com critérios de aceitação e reversão. Não altere arquivos."),
-        Triple("implementador","Implementação","Leia a implementação e os testes antes da menor mudança possível. Preserve as edições locais, confira o diff e verifique o resultado."),
-        Triple("diagnostico","Depuração","Reproduza o sintoma em ambiente autorizado. Separe evidência de hipótese. Pare diante de permissões negadas e retorne a causa mais provável e uma prova."),
-        Triple("pesquisa","Pesquisa","Compare a pergunta com os documentos disponíveis. Cite os arquivos ou fontes consultadas. Aponte incertezas. Não altere o projeto."),
-        Triple("navegador","Navegador","Confira a página corrente e as permissões. Inspecione DOM, console, painel issues e imagem visível. Preserve o estado sem recarregar ou fechar a página."),
-        Triple("qualidade","Qualidade","Teste o fluxo principal, erros e regressões. Registre os passos, resultados esperados e observados. Liste o que ficou sem validação.")
+        Triple("arquiteto","","Mapeie os módulos envolvidos, limites e dependências. Proponha etapas pequenas com critérios de aceitação e reversão. Não altere arquivos."),
+        Triple("implementador","","Leia a implementação e os testes antes da menor mudança possível. Preserve as edições locais, confira o diff e verifique o resultado."),
+        Triple("diagnostico","","Reproduza o sintoma em ambiente autorizado. Separe evidência de hipótese. Pare diante de permissões negadas e retorne a causa mais provável e uma prova."),
+        Triple("pesquisa","","Compare a pergunta com os documentos disponíveis. Cite os arquivos ou fontes consultadas. Aponte incertezas. Não altere o projeto."),
+        Triple("navegador","","Confira a página corrente e as permissões. Inspecione DOM, console, painel issues e imagem visível. Preserve o estado sem recarregar ou fechar a página."),
+        Triple("qualidade","","Teste o fluxo principal, erros e regressões. Registre os passos, resultados esperados e observados. Liste o que ficou sem validação.")
     )
     private fun operation(action: suspend () -> Unit) {
         if (busy) return
@@ -74,13 +74,21 @@ class LocalAgentsActivity : ComponentActivity() {
                             } }
                             item {
                                 var expanded by remember { mutableStateOf(false) }
-                                SettingsSection(description="O revisor android-review já está disponível. Revise cada perfil antes de salvar.") {
-                                    SettingsButtonRow(title="Modelos de subagente",enabled=!busy,onClick={expanded=!expanded})
+                                SettingsSection(description=getString(R.string.local_agents_section_desc)) {
+                                    SettingsButtonRow(title=getString(R.string.local_agents_subagent_models),enabled=!busy,onClick={expanded=!expanded})
                                     if(expanded) for((name,label,body) in templates) {
                                         val id="android-"+name
-                                        SettingsButtonRow(title=label,enabled=!busy && agents.none {it.name==id},onClick={
+                                        val desc=getString(when(name){
+                                            "arquiteto" -> R.string.local_agents_desc_arquiteto
+                                            "implementador" -> R.string.local_agents_desc_implementador
+                                            "diagnostico" -> R.string.local_agents_desc_diagnostico
+                                            "pesquisa" -> R.string.local_agents_desc_pesquisa
+                                            "navegador" -> R.string.local_agents_desc_navegador
+                                            else -> R.string.local_agents_desc_qualidade
+                                        })
+                                        SettingsButtonRow(title=desc,enabled=!busy && agents.none {it.name==id},onClick={
                                             val rules="""[{"action":"*","resource":"*","effect":"ask"},{"action":"read","resource":"*.env*","effect":"deny"}]"""
-                                            editing=LocalAgentFiles.Agent("",id,label,"",rules,
+                                            editing=LocalAgentFiles.Agent("",id,desc,"",rules,
                                                 body+" Trabalhe apenas no chat designado e relate as verificações reais.",LocalAgentFiles.Mode.Subagent)
                                         })
                                     }

@@ -1,6 +1,7 @@
 package ai.opencode.app.local
 
 import ai.opencode.app.R
+import ai.opencode.core.strings.localized
 import androidx.compose.ui.res.stringResource
 
 import ai.opencode.core.ui.*
@@ -20,7 +21,7 @@ internal class LocalIntegrations(private val files: LocalFiles) {
     private val path = "home/.config/opencode/opencode.json"
     fun read(): JSONObject = files.read(path).text.let { if(it.isBlank()) JSONObject() else JSONObject(it) }
     private fun update(block: (JSONObject) -> Unit) {
-        require(!files.resolve("home/.config/opencode/opencode.jsonc").exists()) { "Edite o arquivo JSONC existente para preservar comentários e precedência." }
+        require(!files.resolve("home/.config/opencode/opencode.jsonc").exists()) { localized(R.string.local_ui_jsonc_edit_first) }
         val document = files.read(path)
         val value = if(document.text.isBlank()) JSONObject() else JSONObject(document.text)
         block(value)
@@ -48,7 +49,7 @@ internal class LocalIntegrations(private val files: LocalFiles) {
                     .put("headers", headers.put("Authorization", "Bearer " + token))
                 return@update
             }
-            require(!servers.has(name)) { "Já existe um servidor com esse nome. Edite o JSON para alterar." }
+            require(!servers.has(name)) { localized(R.string.local_ui_server_name_taken) }
             val server=JSONObject().put("type","remote").put("url",url)
             if(token.isNotBlank()) server.put("oauth",false).put("headers",JSONObject().put("Authorization","Bearer "+token))
             if (github) server.getJSONObject("headers").put("X-MCP-Toolsets","context,repos,issues,pull_requests,actions")
@@ -60,7 +61,7 @@ internal class LocalIntegrations(private val files: LocalFiles) {
         update { config ->
             require(!config.has("plugins") || config.optJSONArray("plugins")!=null)
             val plugins=config.optJSONArray("plugins") ?: JSONArray()
-            require((0 until plugins.length()).none { plugins.optString(it)==name }) { "Plugin já configurado" }
+            require((0 until plugins.length()).none { plugins.optString(it)==name }) { localized(R.string.local_ui_plugin_already) }
             plugins.put(name);config.put("plugins",plugins)
         }
     }
@@ -109,9 +110,9 @@ internal class LocalIntegrations(private val files: LocalFiles) {
                 token=""
                 message = try {
                     if(ai.opencode.core.dependencies.dependency(LocalEngineClient).reload()) copy.getValue("integration_copy_1")
-                    else "Salvo. O motor está parado."
+                    else localized(R.string.local_ui_saved_engine_stopped)
                 } catch(e: CancellationException) { throw e }
-                catch(_: Exception) { "Salvo. Recarga pendente. Tente aplicar em Agentes." }
+                catch(_: Exception) { localized(R.string.local_ui_saved_reload_pending) }
             }
             catch(e:CancellationException) { throw e }
             catch(e:Exception) { message=copy.getValue("integration_copy_2") }
@@ -131,31 +132,31 @@ internal class LocalIntegrations(private val files: LocalFiles) {
             SettingsRow(title=copy.getValue("integration_copy_11"),symbol=null,showsChevron=false)
             SettingsButtonRow(title=copy.getValue("integration_copy_12"),enabled=!busy&&name.isNotBlank()&&url.isNotBlank(),onClick={val n=name.trim();val u=url.trim();val t=token.trim().removePrefix("Bearer ").trim();save { service.remote(n,u,t) }})
         } }
-        item { SettingsSection(header="Modelo automático", description="Em novos chats, escolhe modelos com custo de tokens zero no provedor selecionado conforme tarefa, anexos e memória. Se nenhum servir, mantém sua escolha. Para fixar um modelo, desative esta opção.") {
-            SettingsButtonRow(title=if (routing) "Desativar seleção automática" else "Ativar seleção automática",enabled=!busy,onClick={
+        item { SettingsSection(header=stringResource(R.string.local_ui_auto_model_title), description=stringResource(R.string.local_ui_auto_model_desc)) {
+            SettingsButtonRow(title=if (routing) stringResource(R.string.local_ui_routing_disable) else stringResource(R.string.local_ui_routing_enable),enabled=!busy,onClick={
                 routing = !routing
                 routingPrefs.edit().putBoolean("enabled", routing).apply()
                 ai.opencode.feature.session.LocalModelRouter.enabled = routing
             })
-            SettingsRow(title="Opcional · após recusa HTTP 429 no envio, uma tentativa pode enviar conversa e anexos ao provedor reserva. Use apenas um provedor confiável. Salve em branco para desligar.",symbol=null,showsChevron=false)
-            OpenCodeTextField(backupProvider,{backupProvider=it;backupSaved=false},label="ID do provedor reserva",modifier=Modifier.fillMaxWidth().padding(16.dp))
-            SettingsButtonRow(title=if(backupSaved) "Provedor salvo" else "Salvar provedor reserva",enabled=!busy && !backupSaved && backupProvider.trim().matches(Regex("[A-Za-z0-9_.-]{0,100}")),onClick={
+            SettingsRow(title=stringResource(R.string.local_ui_fallback_note),symbol=null,showsChevron=false)
+            OpenCodeTextField(backupProvider,{backupProvider=it;backupSaved=false},label=stringResource(R.string.local_ui_fallback_provider_label),modifier=Modifier.fillMaxWidth().padding(16.dp))
+            SettingsButtonRow(title=if(backupSaved) stringResource(R.string.local_ui_provider_saved) else stringResource(R.string.local_ui_save_fallback_provider),enabled=!busy && !backupSaved && backupProvider.trim().matches(Regex("[A-Za-z0-9_.-]{0,100}")),onClick={
                 routingPrefs.edit().putString("fallback", backupProvider.trim()).apply()
                 ai.opencode.feature.session.LocalModelRouter.fallbackProvider = backupProvider.trim()
                 backupSaved = true
             })
         } }
-        item { SettingsSection(header="GitHub",description="Para renovar a conexão, selecione GitHub e salve o novo token. Teste o acesso de leitura com a conexão salva.") {
-            OpenCodeTextField(repository,{repository=it},label="dono/repositório ou link do GitHub",modifier=Modifier.fillMaxWidth().padding(16.dp))
-            SettingsButtonRow(title="Testar acesso ao repositório",enabled=!busy && repository.isNotBlank(),onClick={
+        item { SettingsSection(header="GitHub",description=stringResource(R.string.local_ui_github_renew_desc)) {
+            OpenCodeTextField(repository,{repository=it},label=stringResource(R.string.local_ui_repo_label),modifier=Modifier.fillMaxWidth().padding(16.dp))
+            SettingsButtonRow(title=stringResource(R.string.local_ui_test_repo_access),enabled=!busy && repository.isNotBlank(),onClick={
                 val target = repository.trim()
                 busy = true
-                message = "Consultando GitHub…"
+                message = localized(R.string.local_ui_consulting_github)
                 scope.launch {
                     try {
                         message = withContext(Dispatchers.IO) { GithubRunReader(device.files).checkRepository(target) }
                     } catch (e: CancellationException) { throw e }
-                    catch (_: Exception) { message = "Falha de conexão. Confira a rede e tente novamente." }
+                    catch (_: Exception) { message = localized(R.string.local_ui_connection_failed_retry) }
                     finally { busy = false }
                 }
             })

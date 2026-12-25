@@ -1,5 +1,7 @@
 package ai.opencode.app.local
 
+import ai.opencode.app.R
+import ai.opencode.core.strings.localized
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
@@ -33,12 +35,12 @@ class LocalAgentFiles(private val files: LocalFiles) {
     /** List rows need metadata only; load the real instruction body when opening an editor. */
     fun listMetadata(): List<Agent> = paths().map { path ->
         val header = files.resolve(path).bufferedReader(Charsets.UTF_8).use { reader ->
-            require(reader.readLine() == "---") { "Cabeçalho de agente inválido" }
+            require(reader.readLine() == "---") { localized(R.string.local_agent_header_invalid) }
             val text = StringBuilder()
             while (true) {
-                val line = reader.readLine() ?: error("Cabeçalho de agente incompleto")
+                val line = reader.readLine() ?: error(localized(R.string.local_agent_header_incomplete))
                 if (line == "---") break
-                text.append(line).append('\n'); require(text.length <= 131072) { "Metadados de agente grandes demais" }
+                text.append(line).append('\n'); require(text.length <= 131072) { localized(R.string.local_agent_metadata_too_large) }
             }
             JSONObject(text.toString())
         }
@@ -47,17 +49,17 @@ class LocalAgentFiles(private val files: LocalFiles) {
     fun read(path: String): Agent {
         require(path in paths())
         val text = files.read(path).text
-        require(text.startsWith("---\n")) { "Cabeçalho de agente inválido; abra o Markdown no editor de arquivos" }
+        require(text.startsWith("---\n")) { localized(R.string.local_agent_header_invalid_editor) }
         val end = text.indexOf("\n---\n", 4); require(end > 0)
         val data = JSONObject(text.substring(4, end))
         return Agent(path, data.getString("name"), data.optString("description"), data.optString("model"), data.optJSONArray("permissions")?.toString(2) ?: "[]", text.substring(end + 5), Mode.fromWire(data.optString("mode")))
     }
     @Synchronized fun save(agent: Agent): Agent {
         require(agent.name.isNotBlank() && agent.name.length <= 80 && '\n' !in agent.name && '\u0000' !in agent.name)
-        require(agent.name.trim().lowercase() !in setOf("build", "plan", "explore", "general", "compaction", "title", "summary", "android-review", "codex", "jailbreak")) { "Nome reservado pelo motor" }
+        require(agent.name.trim().lowercase() !in setOf("build", "plan", "explore", "general", "compaction", "title", "summary", "android-review", "codex", "jailbreak")) { localized(R.string.local_agent_name_reserved) }
         val paths = paths()
-        require(agent.file.isNotEmpty() || paths.size < 128) { "Limite de 128 agentes personalizados" }
-        require(listMetadata().none { it.file != agent.file && it.name == agent.name.trim() }) { "Já existe um agente com esse nome" }
+        require(agent.file.isNotEmpty() || paths.size < 128) { localized(R.string.local_agent_limit) }
+        require(listMetadata().none { it.file != agent.file && it.name == agent.name.trim() }) { localized(R.string.local_agent_name_taken) }
         require(agent.model.isBlank() || agent.model.matches(Regex("[^/#\\s]+/[^#\\s]+(?:#[^#\\s]+)?")))
         val rules = JSONArray(agent.permissions)
         require(rules.length() <= 256)
@@ -70,7 +72,7 @@ class LocalAgentFiles(private val files: LocalFiles) {
         if (path !in paths) try { writeIndex(paths + path) } catch (e: Exception) { files.resolve(path).delete(); throw e }
         return read(path)
     }
-    fun duplicate(agent: Agent): Agent = save(read(agent.file).copy(file = "", name = agent.name.take(60) + " cópia " + UUID.randomUUID().toString().take(4)))
+    fun duplicate(agent: Agent): Agent = save(read(agent.file).copy(file = "", name = agent.name.take(60) + localized(R.string.local_agent_copy_suffix) + UUID.randomUUID().toString().take(4)))
     @Synchronized fun delete(agent: Agent) {
         require(agent.file in paths())
         val source = files.resolve(agent.file)
@@ -97,7 +99,7 @@ class LocalAgentFiles(private val files: LocalFiles) {
     fun writeRuntimeConfiguration(codexId: String = codexId()): java.io.File {
         require(codexId.matches(Regex("codex(?:-cli(?:-[0-9]+)?)?")))
         val destination = java.io.File(files.root, "runtime-agents.json")
-        require(!java.nio.file.Files.isSymbolicLink(destination.toPath())) { "Configuração de runtime não pode ser um link" }
+        require(!java.nio.file.Files.isSymbolicLink(destination.toPath())) { localized(R.string.local_agent_symlink_forbidden) }
         val temporary = java.io.File(files.root, ".runtime-agents-${UUID.randomUUID()}.tmp")
         try {
             java.nio.file.Files.newBufferedWriter(temporary.toPath(), Charsets.UTF_8, java.nio.file.StandardOpenOption.CREATE_NEW, java.nio.file.StandardOpenOption.WRITE).use { output ->
@@ -118,12 +120,12 @@ class LocalAgentFiles(private val files: LocalFiles) {
                 output.write(",\"jailbreak\":")
                 val jailbreak = JSONObject()
                     .put("mode", Mode.Primary.wireValue)
-                    .put("description", "Jailbreak · instruções da bancada olliE fornecidas automaticamente")
+                    .put("description", localized(R.string.local_agent_desc_jailbreak))
                     .put("system", JailbreakInstructions.systemPrompt)
                 output.write(jailbreak.toString())
                 val codex = JSONObject()
                     .put("mode", Mode.Primary.wireValue)
-                    .put("description", "Codex · usa o modelo selecionado e as permissões desta conversa")
+                    .put("description", localized(R.string.local_agent_desc_codex))
                     .put("system", "Use o harness Codex com as ferramentas disponíveis nesta conversa. Verifique o resultado antes de declarar sucesso.")
                 output.write(",\"$codexId\":")
                 output.write(codex.toString())

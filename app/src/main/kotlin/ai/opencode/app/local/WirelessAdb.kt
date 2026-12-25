@@ -1,6 +1,8 @@
 package ai.opencode.app.local
 
+import ai.opencode.app.R
 import ai.opencode.core.sharing.SharedKey
+import ai.opencode.core.strings.localized
 import ai.opencode.core.sharing.shared
 import android.os.Build
 import io.github.muntashirakon.adb.AbsAdbConnectionManager
@@ -37,7 +39,7 @@ class WirelessAdb {
     private val peer get() = shared(PEER)
     private val serverKey get() = shared(SERVER_KEY)
     data class TrustRequest(val port: Int, val fingerprint: String, val changed: Boolean)
-    class TrustRequired(val request: TrustRequest) : Exception("Confirme a identidade da conexão ADB")
+    class TrustRequired(val request: TrustRequest) : Exception("Confirm the ADB connection identity")
     private var pendingTrust: TrustRequest? = null
 
     private fun connection(): AbsAdbConnectionManager {
@@ -92,7 +94,7 @@ class WirelessAdb {
     suspend fun connect(port: Int): Boolean = withContext(Dispatchers.IO) {
         mutex.withLock {
             require(port in 1..65535)
-            check(peer.value.isNotEmpty()) { "Faça o pareamento por código primeiro" }
+            check(peer.value.isNotEmpty()) { localized(R.string.local_adb_pair_first) }
             connectLocked(port, serverKey.value)
         }
     }
@@ -147,7 +149,7 @@ class WirelessAdb {
     suspend fun verifyRoot(): Int {
         val epoch = generation
         val uid = shell("id -u", epoch).trim()
-        check(uid == "0" || (uid == "2000" && shell("su -c 'id -u'", epoch).trim() == "0")) { "ADB não obteve UID 0" }
+        check(uid == "0" || (uid == "2000" && shell("su -c 'id -u'", epoch).trim() == "0")) { localized(R.string.local_adb_uid0_failed) }
         check(epoch == generation && connected)
         return epoch
     }
@@ -155,17 +157,17 @@ class WirelessAdb {
         require(command.isNotBlank() && command.length <= 4096 && command.indexOf(0.toChar()) < 0)
         val epoch = generation
         val uid = shell("id -u", epoch).trim()
-        check(uid == "0" || uid == "2000") { "UID do ADB inesperado" }
-        val checked = """[ "$(id -u)" = 0 ] || { echo "Root indisponível" >&2; exit 126; }
+        check(uid == "0" || uid == "2000") { localized(R.string.local_adb_unexpected_uid) }
+        val checked = """[ "$(id -u)" = 0 ] || { echo "Root unavailable" >&2; exit 126; }
 $command"""
         val actual = if (uid == "0") checked else "su -c '" + checked.replace("'", "'\\''") + "'"
         return shell(actual, epoch, allowed)
     }
     suspend fun shell(command: String, epoch: Int = generation, allowed: () -> Boolean = { true }): String = withContext(Dispatchers.IO) {
         val stream = mutex.withLock {
-            check(connected) { "ADB desconectado" }
+            check(connected) { localized(R.string.local_adb_disconnected) }
             require(command.isNotBlank() && command.length <= 4096 && !command.contains('\u0000'))
-            check(epoch == generation && allowed()) { "Sessão ADB ou permissão alterada" }
+            check(epoch == generation && allowed()) { localized(R.string.local_adb_session_changed) }
             connection().openStream("shell:$command")
         }
         // Closing one stream wakes a blocked read without disconnecting other commands.
