@@ -445,7 +445,9 @@ fun ComposerSurface(
         Motion.dim.animation(reduceMotion = reduceMotion),
         label = "expansionDim",
     )
-    val surfaceColor = VoiceCallSurfaceDefaults.color
+    val glass = ai.opencode.core.ui.LocalChatGlass.current
+    val surfaceColor = if (glass != null && panel == null && activeExpansion == null) glass.surface
+        else VoiceCallSurfaceDefaults.color
     val surfaceBorder = VoiceCallSurfaceDefaults.border
     val cornerRadius = ComposerMetrics.cornerRadius
     val showsExpansion = activeExpansion?.isShown == true || (activeExpansion != null && expansionReach > 0)

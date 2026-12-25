@@ -1,5 +1,10 @@
 package ai.opencode.feature.session
 
+import ai.opencode.core.ui.LocalChatGlass
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
+
 import ai.opencode.core.strings.localized
 import ai.opencode.core.R as CoreR
 
@@ -208,12 +213,20 @@ internal fun SessionHeaderControls(
     val holdsSessionMenuSlot = onCatchUpOpen == null && model.isDraft
 
     val edge = OpenCodeTheme.colors.border
+    val glass = LocalChatGlass.current
+    val bar = if (glass == null) {
+        Modifier.drawBehind {
+            drawLine(edge, Offset(0f, size.height - 1f), Offset(size.width, size.height - 1f), 1f)
+        }
+    } else {
+        val shape = RoundedCornerShape(18.dp)
+        Modifier.padding(horizontal = 6.dp).background(glass.surface, shape).border(1.dp, edge, shape)
+    }
     Row(
         modifier
             .fillMaxWidth()
-            .drawBehind {
-                drawLine(edge, Offset(0f, size.height - 1f), Offset(size.width, size.height - 1f), 1f)
-            }.padding(horizontal = 4.dp)
+            .then(bar)
+            .padding(horizontal = 4.dp)
             // Measured with the card's top inset, so the scrolled bar and the transcript's top
             // clear the whole header.
             .onSizeChanged { onHeaderHeight(with(density) { it.height.toDp().value }) }

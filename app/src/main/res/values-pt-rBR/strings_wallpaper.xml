@@ -1,0 +1,15 @@
+<resources>
+    <string name="app_wallpaper_pick">Escolher foto do aparelho</string>
+    <string name="app_wallpaper_opacity">Intensidade do fundo · %1$d%%</string>
+    <string name="app_wallpaper_brightness">Brilho · %1$d%%</string>
+    <string name="app_wallpaper_blur">Desfoque · %1$d%%</string>
+    <string name="app_wallpaper_dim">Escurecimento · %1$d%%</string>
+    <string name="app_wallpaper_glass">Efeito de vidro no chat</string>
+    <string name="app_wallpaper_tint">Usar as cores da foto</string>
+    <string name="app_wallpaper_contrast">O tema limita a transparência para facilitar a leitura. O alto contraste desativa o efeito de vidro.</string>
+    <string name="app_wallpaper_apply">Aplicar ao chat</string>
+    <string name="app_wallpaper_remove">Remover imagem</string>
+    <string name="app_wallpaper_saved">Fundo aplicado.</string>
+    <string name="app_wallpaper_restored">Fundo padrão restaurado.</string>
+    <string name="app_wallpaper_error">Não foi possível atualizar o fundo. Confira a imagem e o espaço disponível.</string>
+</resources>

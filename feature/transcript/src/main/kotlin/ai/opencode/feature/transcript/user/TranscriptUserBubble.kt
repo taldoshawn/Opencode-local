@@ -647,6 +647,7 @@ internal fun Modifier.voiceMessageBackground(
     val bottomEnd by animateDpAsState(if (corners.bottom) UserMessageRun.tightRadius else full, spec, label = "bottomEnd")
     val fillAlpha by animateFloatAsState(if (isPending) 0.55f else 1f, PromotionMotion.animation(reduceMotion, LocalPromotionMorph.current), label = "fill")
     val shape = RoundedCornerShape(topStart = full, topEnd = topEnd, bottomEnd = bottomEnd, bottomStart = full)
+    val bubbleColor = ai.opencode.core.ui.LocalChatGlass.current?.bubble ?: colors.userBubble
     val increased = colors.highContrast
     return drawBehind {
         val outline = shape.createOutline(size, layoutDirection, this)
@@ -654,12 +655,12 @@ internal fun Modifier.voiceMessageBackground(
         val body = reveal.body.toFloat()
         when (style) {
             VoiceMessageStyle.Standard -> if (resting) {
-                drawOutline(outline, colors.userBubble.copy(alpha = colors.userBubble.alpha * fillAlpha))
+                drawOutline(outline, bubbleColor.copy(alpha = bubbleColor.alpha * fillAlpha))
             } else {
                 // One layer, so the body's fade-in doesn't let the fill show through the light.
                 drawIntoCanvas { canvas ->
                     canvas.saveLayer(Rect(0f, 0f, size.width, size.height), Paint().apply { alpha = body })
-                    drawOutline(outline, colors.userBubble.copy(alpha = colors.userBubble.alpha * fillAlpha))
+                    drawOutline(outline, bubbleColor.copy(alpha = bubbleColor.alpha * fillAlpha))
                     // Clipped to the bubble's shape, as iOS clips the light (`clipShape`).
                     if (android.os.Build.VERSION.SDK_INT >= 33) clipPath(Path().apply { addOutline(outline) }) { with(glow.value) { draw(reveal.light, corners, colors.isDark) } }
                     canvas.restore()

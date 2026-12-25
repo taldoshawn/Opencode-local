@@ -135,3 +135,5 @@ LocalBrowserActivity, BrowserWorkbench and BrowserInspector use the dedicated br
 ### Android Lab 0.9.8
 
 LocalBrowserRuntime and ChatPreview retain a bounded set of live WebViews, expose an origin-authorized console, and serve the user-selected web block on loopback. Android-only.
+
+Android-only `ChatStylePanel` previews and persists local wallpaper adjustments. The system photo picker provides the source image.
