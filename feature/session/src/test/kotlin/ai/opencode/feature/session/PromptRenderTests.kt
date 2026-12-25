@@ -2,6 +2,8 @@ package ai.opencode.feature.session
 
 import ai.opencode.core.sharing.shared
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.ui.Modifier
 
 import ai.opencode.core.testing.TestIsolationRule
 import ai.opencode.core.ui.OpenCodeTheme
@@ -49,6 +51,10 @@ class PromptRenderTests {
             }
             error("Missing $label in "+nodes().map(::text))
         }
+        fun scrollTo(index: Int) {
+            val node = waitFor("") { it.config.contains(SemanticsActions.ScrollToIndex) }
+            check(node.config.getOrNull(SemanticsActions.ScrollToIndex)?.action?.invoke(index) == true)
+        }
         fun click(label:String) {
             val node=waitFor(label) {
                 !it.config.contains(SemanticsProperties.Disabled) && it.config.contains(SemanticsActions.OnClick)
@@ -60,17 +66,20 @@ class PromptRenderTests {
                 val view=LocalView.current
                 owner=view.javaClass.getMethod("getSemanticsOwner").invoke(view) as SemanticsOwner
                 OpenCodeTheme(reduceMotion=true) {
-                    Column { PromptLibrary("demo","") {draft=it} }
+                    Column(Modifier.fillMaxSize()) { PromptLibrary("demo","") {draft=it} }
                 }
             }
+            scrollTo(1)
             waitFor("Local prompt")
             Assert.assertTrue(nodes().none { text(it).contains("Private prompt") })
             click("Insert in draft")
             Assert.assertEquals("Insert this",draft)
             click("Duplicate")
             shadowOf(Looper.getMainLooper()).idleFor(100,TimeUnit.MILLISECONDS)
+            scrollTo(0)
             click("Save")
-            Assert.assertEquals(2,saved.value.values.count { it[0]=="demo" })
+            Assert.assertEquals(2,saved.value.values.count { it == listOf("demo","Local prompt","demo","Insert this") })
+            Assert.assertEquals(listOf("other","Private prompt","other","Never show"),saved.value["b"])
         } finally {
             saved.set(emptyMap())
             controller.pause().stop().destroy()

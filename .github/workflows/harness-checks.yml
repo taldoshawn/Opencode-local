@@ -80,3 +80,10 @@ jobs:
           mkdir -p .local
           keytool -genkeypair -keystore .local/debug.keystore -storepass android -keypass android -alias androiddebugkey -dname 'CN=Android Debug,O=Standalone,C=BR' -keyalg RSA -keysize 2048 -validity 10000
           ./gradlew :server:testDebugUnitTest :feature:composer:testDebugUnitTest :feature:transcript:testDebugUnitTest :feature:session:testDebugUnitTest :app:testDebugUnitTest
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: harness-jvm-results
+          path: '**/build/test-results/testDebugUnitTest/*.xml'
+          retention-days: 7
+          if-no-files-found: warn
