@@ -34,7 +34,10 @@ import java.util.Base64
 import java.util.Properties
 
 fun OpenCodeServer.isManagedLocalEngine(): Boolean =
-    headers.any { it.name.equals("X-OpenCode-Managed-Local", ignoreCase = true) && it.value == "1" }
+    persistenceID == "opencode-standalone-local-v1"
+
+internal fun supportsLocalEngine(process64: Boolean, supported64: Array<String>, engineAbi: String): Boolean =
+    process64 && engineAbi in supported64 && (engineAbi == "arm64-v8a" || engineAbi == "x86_64")
 
 class LocalEngineClient(
     val start: suspend () -> OpenCodeServer,
@@ -49,6 +52,12 @@ class LocalEngineClient(
     companion object Key : DependencyKey<LocalEngineClient> {
         override val liveValue: LocalEngineClient
             get() {
+                if (!supportsLocalEngine(android.os.Process.is64Bit(), android.os.Build.SUPPORTED_64_BIT_ABIS, ai.opencode.app.BuildConfig.STANDALONE_ABI)) {
+                    return LocalEngineClient(
+                        start = { error("Local engine unavailable for this ABI") },
+                        stop = {}, pid = { null }, available = false,
+                    )
+                }
                 val owner = EngineOwner(dependency(AppContext))
                 return LocalEngineClient(owner::start, owner::stop, owner::pid, checkHealth = owner::checkHealth, reload = owner::reload, restartNetwork = owner::restartNetwork, testCodex = owner::testCodex)
             }

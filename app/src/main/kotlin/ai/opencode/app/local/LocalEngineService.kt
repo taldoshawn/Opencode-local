@@ -23,6 +23,7 @@ class LocalEngineService : Service() {
     private var watchdog: Job? = null
     override fun onCreate() {
         super.onCreate()
+        if (!dependency(LocalEngineClient).available) return
         scope.launch { Toolbox.prepare(applicationContext) }
         val manager = getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(NotificationChannel(CHANNEL, getString(R.string.app_local_engine_channel), NotificationManager.IMPORTANCE_LOW))
@@ -38,6 +39,10 @@ class LocalEngineService : Service() {
             .addAction(Notification.Action.Builder(null, getString(R.string.app_local_engine_stop), stop).build()).build())
     }
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (!dependency(LocalEngineClient).available) {
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
         if (intent?.action == STOP) { watchdog?.cancel(); dependency(LocalEngineClient).stop(); stopSelf(); return START_NOT_STICKY }
         if (watchdog?.isActive != true) watchdog = scope.launch {
             val client = dependency(LocalEngineClient)

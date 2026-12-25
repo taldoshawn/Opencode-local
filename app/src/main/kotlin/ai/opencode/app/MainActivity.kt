@@ -135,7 +135,7 @@ class MainActivity : ComponentActivity() {
         splash.setKeepOnScreenCondition { LaunchBloomController.keepsCover(store.state.isColdLaunchContentReady) }
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        if (!ai.opencode.core.dependencies.DependencyValues.isProcessTesting) {
+        if (!ai.opencode.core.dependencies.DependencyValues.isProcessTesting && dependency(LocalEngineClient).available) {
             androidx.core.content.ContextCompat.registerReceiver(this, engineRecoveredReceiver, android.content.IntentFilter(ai.opencode.app.local.LocalEngineService.RECOVERED), androidx.core.content.ContextCompat.RECEIVER_NOT_EXPORTED)
             engineReceiverRegistered = true
             androidx.core.content.ContextCompat.startForegroundService(this, Intent(this, ai.opencode.app.local.LocalEngineService::class.java))
@@ -212,7 +212,7 @@ class MainActivity : ComponentActivity() {
     private var lastRootEnabled = false
 
     private fun refreshLocalAccess() {
-        if (ai.opencode.core.dependencies.DependencyValues.isProcessTesting || rootRefresh?.isActive == true) return
+        if (ai.opencode.core.dependencies.DependencyValues.isProcessTesting || !dependency(LocalEngineClient).available || rootRefresh?.isActive == true) return
         rootRefresh = lifecycleScope.launch {
             val bridge = dependency(LocalDeviceBridge)
             bridge.refreshRoot()

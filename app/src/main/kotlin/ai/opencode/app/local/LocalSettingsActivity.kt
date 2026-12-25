@@ -258,6 +258,10 @@ class LocalSettingsActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        if (!dependency(LocalEngineClient).available) {
+            finish()
+            return
+        }
         connectPort = intent.getStringExtra("connectPort").orEmpty()
         lifecycleScope.launch { runCatching { withContext(Dispatchers.IO) { warp } }.onSuccess { warpReady = true }.onFailure { status = getString(R.string.local_settings_error) } }
         responseLanguage = device.responseLanguage

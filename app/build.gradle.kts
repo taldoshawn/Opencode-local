@@ -19,7 +19,14 @@ android {
         applicationId = "ai.opencode.standalone"
         manifestPlaceholders["appLabelResource"] = "@string/app_local_app_name"
         buildConfigField("String", "STANDALONE_ABI", "\"${providers.gradleProperty("standaloneTestAbi").getOrElse("arm64-v8a")}\"")
-        ndk { abiFilters += providers.gradleProperty("standaloneTestAbi").getOrElse("arm64-v8a") }
+        ndk {
+            val testAbi = providers.gradleProperty("standaloneTestAbi").orNull
+            abiFilters += testAbi ?: "arm64-v8a"
+            if (testAbi == null && (providers.gradleProperty("standalonePermanent").orNull == "true" ||
+                    providers.gradleProperty("standaloneUniversal").orNull == "true")) {
+                abiFilters += "armeabi-v7a"
+            }
+        }
         // CI stamps builds so testers can tell them apart: the version code (each build installs
         // over the last), the release's version (OC_VERSION_NAME) for releases, else the short
         // commit SHA in the name.
