@@ -11,7 +11,15 @@ wait_cases = ('wait_reuse', 'github_wait_restart', 'apklint_wait_restart', 'wait
 parser.add_argument('case', choices=['project_managed','root_status','adb_root_status','adb_status','batch_guard','context_index','delivery','checks','intel','edit', 'loop', 'rollback', 'patch', 'background', 'background_error', 'syntax', 'review', 'permissions', 'checkpoint', 'write_checkpoint', 'shell_environment', *wait_cases])
 parser.add_argument('--codex-bin', type=pathlib.Path, help='Official executable or local ARM emulation wrapper')
 parser.add_argument('--verify-stream',action='store_true',help='Wait for a visible text delta before releasing the last part of the fixture response')
+parser.add_argument('--cancel-child', action='store_true')
+parser.add_argument('--coordinator-fixture', type=pathlib.Path)
 args = parser.parse_args()
+if args.coordinator_fixture and args.case != 'review':
+    parser.error('--coordinator-fixture requires review')
+if args.cancel_child and not args.coordinator_fixture:
+    parser.error('--cancel-child requires --coordinator-fixture')
+child_started = threading.Event()
+children_released = threading.Event()
 if args.verify_stream and (not args.codex_bin or args.case!='shell_environment'):
     parser.error('--verify-stream requires --codex-bin and shell_environment')
 partial_visible=threading.Event()
@@ -233,6 +241,11 @@ class Model(http.server.BaseHTTPRequestHandler):
         if args.case in ('review', 'permissions'):
             incoming = [str(m.get('content')) for m in body.get('messages', []) if m.get('role') == 'user']
             if any('INDEPENDENT_REVIEW_INPUT' in message for message in incoming):
+                if args.coordinator_fixture:
+                    child_started.set()
+                    assert children_released.wait(60), 'Two children never started'
+                    if args.cancel_child:
+                        return
                 calls = [('read', {'path': 'changed.txt'})]
                 reply = 'FIXTURE_INDEPENDENT_FINDING: removed expected value'
                 if args.case == 'permissions':
@@ -246,6 +259,15 @@ class Model(http.server.BaseHTTPRequestHandler):
                     'description': 'Review the fixture changes',
                     'prompt': 'INDEPENDENT_REVIEW_INPUT: requirement preserve expected value; inspect changed.txt.',
                 })]
+                if args.coordinator_fixture and not args.cancel_child:
+                    stages = [('critical', 'android-review'), ('economy', 'android-review'),
+                              ('economy', 'android-investigator'), ('balanced', 'android-investigator'),
+                              ('balanced', 'android-tester')]
+                    calls = [('subagent', dict(calls[0][1], agent=role)) for _, role in stages]
+                    if tools and i < len(stages):
+                        (base/'level').write_text(stages[i][0])
+                    if i == len(stages):
+                        children_released.set()
                 reply = 'FIXTURE_REVIEW_PENDING'
         if args.case == 'checkpoint' and i >= 2:
             state = json.loads(messages[1]['content'])['checkpoints']
@@ -307,8 +329,15 @@ if args.case in ('review', 'permissions'):
         ]}
 if args.codex_bin:
     config.setdefault('agents',{})['codex']={'mode':'primary','description':'Codex','system':'Use Codex harness.'}
+if args.coordinator_fixture:
+    config.update(json.loads(args.coordinator_fixture.read_text()))
+    config['providers']['fixture']['models']['audit'] = {'name':'Audit','limit':{'context':16384,'output':1024}}
 (base / 'opencode.json').write_text(json.dumps(config))
 env = {'OC_STRATEGY': 'Max' if args.case == 'rollback' else 'Deep', 'PATH': '/usr/bin:/bin', 'BUN_JSC_useJIT': 'false', 'HOME': str(base), 'TMPDIR': str(base), 'SHELL': '/bin/sh', 'XDG_CONFIG_HOME': str(base / 'config'), 'XDG_DATA_HOME': str(base / 'data'), 'XDG_STATE_HOME': str(base / 'state'), 'XDG_CACHE_HOME': str(base / 'cache'), 'OPENCODE_PASSWORD': 'fixture-lease', 'OPENCODE_CONFIG': str(base / 'opencode.json'), 'OPENCODE_ANDROID_PTY': str(args.native_dir.resolve() / 'libocpty.so'), 'OPENCODE_DISABLE_FFF': '1', 'OPENCODE_DISABLE_FILEWATCHER': '1', 'OPENCODE_DISABLE_MODELS_FETCH': '1'}
+if args.coordinator_fixture:
+    (base/'level').write_text('balanced')
+    env['OC_RESOURCE_LEVEL_FILE'] = str(base/'level')
+    env['OC_ANDROID_MANAGED'] = '1'
 if args.case=='batch_guard':
     (base/'level').write_text('economy')
     env['OC_RESOURCE_LEVEL_FILE']=str(base/'level')
@@ -338,7 +367,7 @@ if args.case == 'project_managed':
     (base / 'cache').mkdir(exist_ok=True)
     (base / 'cache/anexo.txt').write_text('CACHE_FIXTURE_883')
     env['OC_PROJECT_HUB'] = str(hub)
-if args.codex_bin or args.case in (*wait_cases, *status_prompts, 'shell_environment', 'project_managed'):
+if args.coordinator_fixture or args.codex_bin or args.case in (*wait_cases, *status_prompts, 'shell_environment', 'project_managed'):
     device = http.server.ThreadingHTTPServer(('127.0.0.1', 0), DeviceBridge)
     threading.Thread(target=device.serve_forever, daemon=True).start()
     bridge = {'type': 'remote', 'url': f'http://127.0.0.1:{device.server_port}/mcp',
@@ -397,6 +426,8 @@ try:
         assert any(a['id']=='codex' and a['mode']=='primary' and not a.get('hidden') for a in agents)
         api(f'/api/session/{session}/agent','POST',{'agent':'codex'})
     api(f'/api/session/{session}/model', 'POST', {'model': {'providerID': 'fixture', 'id': model_name}})
+    if args.coordinator_fixture:
+        api(f'/api/session/{session}/agent', 'POST', {'agent':'orquestrador-1'})
     print('PROMPT', api(f'/api/session/{session}/prompt', 'POST', {'text': status_prompts.get(args.case,'Run the isolated file test, then reply.')}), flush=True)
     if args.case == 'wait_reuse':
         import sqlite3
@@ -418,6 +449,19 @@ try:
         print('MEM', next((x.strip() for x in open(f'/proc/{p.pid}/smaps_rollup') if x.startswith('Pss:'))), flush=True)
         messages = api(f'/api/session/{session}/message')
         rendered = json.dumps(messages)
+        if args.cancel_child and child_started.is_set():
+            job_path = f'/api/experimental/job?sessionID={session}&kind=subagent'
+            jobs = api(job_path)['data']
+            assert len(jobs) == 1 and jobs[0]['status'] == 'running', jobs
+            api(f"/api/experimental/job/{jobs[0]['id']}/cancel", 'POST')
+            for _ in range(20):
+                state = api(job_path)['data']
+                if not state or state[0]['status'] == 'cancelled':
+                    break
+                time.sleep(0.25)
+            assert not state or state[0]['status'] == 'cancelled', state
+            print('COORDINATOR cancelled active child', flush=True)
+            break
         if args.case in wait_cases and not released and wait_calls and 'FIXTURE_WAITING_FOR_EVENT' in rendered:
             jobs = api(f'/api/experimental/job?sessionID={session}&kind=android_wait')['data']
             assert len(jobs) == 1 and jobs[0]['status'] == 'running', jobs
@@ -506,12 +550,18 @@ try:
         if args.verify_stream and 'PARCIAL_CODEX_130' in rendered and done_text not in rendered:
             partial_visible.set()
         if done_text in rendered:
+            if args.coordinator_fixture and rendered.count('FIXTURE_INDEPENDENT_FINDING') < 2:
+                continue
             if args.case == 'wait_reuse':
                 second = json.dumps(api(f'/api/session/{other}/message'))
                 if 'FIXTURE_REPLY_OK' not in second:
                     continue
                 assert second.count('ANDROID_WAIT_ACTUAL_RESULT') == 1 and len(wait_calls) == 4
             break
+    if args.cancel_child:
+        assert child_started.is_set() and state is not None
+        assert 'FIXTURE_INDEPENDENT_FINDING' not in rendered
+        raise SystemExit(0)
     assert done_text in rendered or (args.case == 'wait_cancel' and wait_cancelled.is_set()), 'No assistant reply'
     if args.verify_stream:
         assert partial_ok.is_set() and rendered.count('PARCIAL_CODEX_130')==1 and rendered.count('FIXTURE_REPLY_OK')==1, 'Streaming missing or duplicated'
@@ -636,6 +686,18 @@ try:
             for message in request.get('messages', []) if message.get('role') == 'user'
         )]
         assert child_requests, 'No independent review session'
+        if args.coordinator_fixture:
+            batch = next([m['content'] for m in r['messages'] if m['role'] == 'tool'] for r in requests
+                         if len([m for m in r['messages'] if m['role'] == 'tool']) == 5)
+            assert rendered.count('FIXTURE_INDEPENDENT_FINDING') >= 2
+            assert 'Memory critical' in batch[0]
+            assert all('working in the background' in batch[i] for i in [1, 3])
+            assert all('Mobile subagent limit reached' in batch[i] for i in [2, 4])
+            assert {request['model'] for request in child_requests
+                    if 'Expected value was removed.' in str(request['messages'])} == {'audit', 'chat'}
+            assert all('android-programmer:' not in str(tool) for request in requests
+                       for tool in request.get('tools', []) if tool['function']['name'] == 'subagent')
+            print('COORDINATOR two read-only child models, third refused, two reports delivered')
         child_tools = {
             tool.get('function', {}).get('name')
             for request in child_requests for tool in request.get('tools', [])
@@ -673,6 +735,7 @@ try:
     else:
         assert 'print(42)' in (root / 'other.py').read_text()
 finally:
+    children_released.set()
     wait_release.set()
     p.stdin.close()
     try:
