@@ -260,7 +260,8 @@ class OpenCodeEventDecodingTests {
     }
 
     @Test
-    fun reasoningFramesDecodeWithoutTheirText() {
+    fun reasoningFramesDecodeWithoutTheirText() = withDependencies({ this[SharedStore] = SharedStore.inMemory() }) {
+        shared(SharedKeys.showThinking).set(false)
         val thinking = "hmm ".repeat(10_000)
         val cases = listOf(
             Triple("session.reasoning.delta", "delta", ReasoningDelta("m", 2)),
