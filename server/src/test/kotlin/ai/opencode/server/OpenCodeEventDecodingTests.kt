@@ -291,8 +291,8 @@ class OpenCodeEventDecodingTests {
 
     @Test
     fun adjacentDeltasForOnePartCoalesceWithoutReordering() {
-        val pending = mutableListOf<OpenCodeLiveContentEvent>()
-        pending.appendCoalescingDeltas(
+        val pending = PendingContent()
+        pending.append(
             listOf(
                 TextDelta("m", 0, "Hel"),
                 TextDelta("m", 0, "lo"),
@@ -304,7 +304,7 @@ class OpenCodeEventDecodingTests {
                 ToolInputDelta("m", "t", "{\"a\""),
             ),
         )
-        pending.appendCoalescingDeltas(
+        pending.append(
             listOf(
                 ToolInputDelta("m", "t", ":1}"),
                 ToolInputDelta("m", "u", "{}"),
@@ -326,7 +326,19 @@ class OpenCodeEventDecodingTests {
                 TextEnded("m", 0, "Hello!"),
                 TextDelta("m", 0, "late"),
             ),
-            pending,
+            pending.drain(),
+        )
+    }
+
+    @Test
+    fun largeBurstPreservesSnapshotsAndMessageBoundaries() {
+        val pending = PendingContent()
+        repeat(4096) { pending.append(listOf(TextDelta("m", 0, "abcdefgh"))) }
+        pending.append(listOf(TextDelta("m", 0, "!", "full!"), TextDelta("n", 0, "other")))
+        assertEquals(3, pending.size)
+        assertEquals(
+            listOf(TextDelta("m", 0, "abcdefgh".repeat(4096)), TextDelta("m", 0, "!", "full!"), TextDelta("n", 0, "other")),
+            pending.drain(),
         )
     }
 
