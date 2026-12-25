@@ -79,6 +79,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import ai.opencode.feature.transcript.markdown.ui.CodeCopyButton
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
@@ -499,13 +500,13 @@ private fun RowScope.InlineRowText(row: InlineToolRow, style: TextStyle) {
     val colors = OpenCodeTheme.colors
     run {
         Text(
-            (row.kind as? InlineToolRow.Kind.Tool)?.call?.let { ActivityReports.operation(it)?.label } ?: when (callName(row)) {
-                "read" -> "Leitura"
-                "write" -> "Gravação"
-                "edit" -> "Edição"
+            (row.kind as? InlineToolRow.Kind.Tool)?.call?.let { ActivityReports.operation(it)?.let { op -> stringResource(op.labelRes) } } ?: when (callName(row)) {
+                "read" -> stringResource(R.string.transcript_activity_row_read)
+                "write" -> stringResource(R.string.transcript_activity_row_write)
+                "edit" -> stringResource(R.string.transcript_activity_row_edit)
                 "patch", "apply_patch" -> "Patch"
-                "glob" -> "Buscar arquivos"
-                "grep" -> "Buscar texto"
+                "glob" -> stringResource(R.string.transcript_activity_row_glob)
+                "grep" -> stringResource(R.string.transcript_activity_row_grep)
                 "shell","bash" -> "Shell"
                 else -> row.name
             },
@@ -611,19 +612,19 @@ private fun ToolBody(entry: TranscriptEntry, id: String, call: OpenCodeToolCall)
                     val watches by monitor.watches.collectAsState()
                     val watch = watches[url]
                     var limitReached by remember(url) { mutableStateOf(false) }
-                    ActivityButton(if (watch?.active == true) "Parar acompanhamento" else "Acompanhar execução") {
+                    ActivityButton(if (watch?.active == true) stringResource(R.string.transcript_activity_stop_watching) else stringResource(R.string.transcript_activity_watch_run)) {
                         limitReached = false
                         if (watch?.active == true) monitor.stop(url)
                         else limitReached = !monitor.start(url)
                     }
                     watch?.snapshot?.let { snapshot ->
                         val current = remember(call, snapshot) { ActivityReports.report(call.copy(output = listOf(snapshot.result))) }
-                        Text("Última consulta · " + current.state, style = OpenCodeTextStyles.footnote,
+                        Text(stringResource(R.string.transcript_activity_last_query, current.state), style = OpenCodeTextStyles.footnote,
                             color = if (current.failed) colors.danger else colors.text)
                         val details = remember(snapshot) { ActivityReports.jobDetails(snapshot) }
-                        details?.let { ActivityPages("Jobs do GitHub", null, it) }
+                        details?.let { ActivityPages(stringResource(R.string.transcript_activity_github_jobs), null, it) }
                     }
-                    val warning = if (limitReached) "Limite de acompanhamentos simultâneos atingido." else watch?.warning
+                    val warning = if (limitReached) stringResource(R.string.transcript_activity_watch_limit) else watch?.warning
                     warning?.let { Text(it, style = TranscriptFonts.toolFont, color = colors.danger) }
                 }
                 if (unavailable) SelectionContainer { Text(url, style = TranscriptFonts.toolFont) }
@@ -636,11 +637,10 @@ private fun ToolBody(entry: TranscriptEntry, id: String, call: OpenCodeToolCall)
                     }
                 }
                 comparison?.let { patch ->
-                    val summary = remember(patch) {
-                        val added = patch.lineSequence().count { it.startsWith("+") }
-                        val removed = patch.lineSequence().count { it.startsWith("-") }
-                        "Comparar proposta · +$added  −$removed"
+                    val counts = remember(patch) {
+                        patch.lineSequence().count { it.startsWith("+") } to patch.lineSequence().count { it.startsWith("-") }
                     }
+                    val summary = stringResource(R.string.transcript_activity_compare_proposal, counts.first, counts.second)
                     ActivityPages(summary,"diff",patch)
                 }
             }
@@ -649,38 +649,38 @@ private fun ToolBody(entry: TranscriptEntry, id: String, call: OpenCodeToolCall)
                     call.metadata["patch"]?.string)).distinct()
             }
             for ((index, patch) in patches.withIndex()) {
-                ActivityPages("Alterações · ${index + 1}", "diff", patch)
+                ActivityPages(stringResource(R.string.transcript_activity_changes_count, index + 1), "diff", patch)
             }
             if (patches.isEmpty() && call.name == "edit") {
                 val old = call.input.obj?.get("oldString")?.string
                 val new = call.input.obj?.get("newString")?.string
-                if (old != null && new != null) ActivityPages("Substituição solicitada", "diff", remember(old,new) {
+                if (old != null && new != null) ActivityPages(stringResource(R.string.transcript_activity_requested_replacement), "diff", remember(old,new) {
                     old.prependIndent("-") + "\n" + new.prependIndent("+")
                 })
             }
             if (call.output.any { it.endsWith("\n… output truncated") } || call.input.obj?.values?.any { it.string?.endsWith("\n… output truncated") == true } == true)
-                Text("Prévia limitada. Consulte o registro do motor para ver os dados disponíveis.", style = OpenCodeTextStyles.footnote, color = colors.secondaryText)
+                Text(stringResource(R.string.transcript_activity_preview_limited), style = OpenCodeTextStyles.footnote, color = colors.secondaryText)
             val content = call.input.obj?.get("content")?.string
-            if (content != null) ActivityPages("Conteúdo · ${content.length} caracteres", language, content)
+            if (content != null) ActivityPages(pluralStringResource(R.plurals.transcript_activity_content_chars, content.length, content.length), language, content)
             if (call.name.endsWith("browser_javascript")) {
                 call.input.obj?.get("script")?.string?.let { ActivityPages("JavaScript", "javascript", it) }
             }
             val command = call.input.obj?.get("command")?.string
-            if (command != null) ActivityPages("Comando", "shell", command)
+            if (command != null) ActivityPages(stringResource(R.string.transcript_activity_command), "shell", command)
             var params by remember(id) { mutableStateOf(false) }
             if (call.input.obj?.isEmpty() != true) {
-                ActivityButton(if (params) "Ocultar parâmetros" else "Parâmetros") { params = !params }
-                if (params) ActivityPages("Entrada", "json", remember(call.input) { call.input.displayText }, true)
+                ActivityButton(if (params) stringResource(R.string.transcript_activity_hide_params) else stringResource(R.string.transcript_activity_params)) { params = !params }
+                if (params) ActivityPages(stringResource(R.string.transcript_activity_input), "json", remember(call.input) { call.input.displayText }, true)
             }
             call.output.forEachIndexed { index, value ->
-                if (value.isNotEmpty()) ActivityPages(if (call.isShell) "Log · ${index+1}" else "Resultado · ${index+1}", language, value)
+                if (value.isNotEmpty()) ActivityPages(if (call.isShell) stringResource(R.string.transcript_activity_log_entry, index+1) else stringResource(R.string.transcript_activity_result_entry, index+1), language, value)
             }
             val session = context.sessionID
             val server = context.server
             val message = call.messageID
             if (session != null && server != null && message != null && !call.isRunningOrStreaming()) {
                 var fetch by remember(id) { mutableStateOf(false) }
-                ActivityButton(if (fetch) "Fechar registro do motor" else "Consultar entrada e saída no motor") { fetch = !fetch }
+                ActivityButton(if (fetch) stringResource(R.string.transcript_activity_close_engine_log) else stringResource(R.string.transcript_activity_fetch_engine_io)) { fetch = !fetch }
                 if (fetch) {
                     val response by androidx.compose.runtime.produceState<Result<List<String>>?>(null,server,session,message,call.callID) {
                         value = try {
@@ -689,14 +689,14 @@ private fun ToolBody(entry: TranscriptEntry, id: String, call: OpenCodeToolCall)
                         catch (e: Exception) { Result.failure(e) }
                     }
                     val pages = response?.getOrNull()
-                    if (pages == null) Text(if (response == null) "Consultando…" else "Registro indisponível. Feche e tente novamente.",
+                    if (pages == null) Text(if (response == null) stringResource(R.string.transcript_activity_consulting) else stringResource(R.string.transcript_activity_log_unavailable),
                         style = OpenCodeTextStyles.footnote, color = colors.secondaryText)
                     else pages.forEachIndexed { index, text ->
-                        ActivityPages(if (index == 0) "Entrada original" else "Saída original · $index", if (index==0) "json" else language, text)
+                        ActivityPages(if (index == 0) stringResource(R.string.transcript_activity_original_input) else stringResource(R.string.transcript_activity_original_output, index), if (index==0) "json" else language, text)
                     }
                 }
             }
-            call.error?.let { ActivityPages("Erro completo", null, it) }
+            call.error?.let { ActivityPages(stringResource(R.string.transcript_activity_full_error), null, it) }
         }
         val file = if (remote) null else call.fileReference
         if (file != null && !call.isRunningOrStreaming()) {
@@ -736,13 +736,13 @@ private fun ActivityButton(label: String, action: () -> Unit) {
 @Composable
 private fun ActivityPages(label: String, language: String?, value: String, always: Boolean = false) {
     var visible by remember(label) { mutableStateOf(false) }
-    if (!always) ActivityButton(if (visible) "Ocultar · $label" else label) { visible = !visible }
+    if (!always) ActivityButton(if (visible) stringResource(R.string.transcript_activity_hide_section, label) else label) { visible = !visible }
     if (!visible && !always) return
     var index by remember(label) { mutableStateOf(0) }
     val size = DiffPreviewLines.STRIDE
     val last = (value.length - 1).coerceAtLeast(0) / size
     val page = index.coerceIn(0,last)
-    if (page > 0) ActivityButton("Página anterior · ${page+1}/${last+1}") { index = page - 1 }
+    if (page > 0) ActivityButton(stringResource(R.string.transcript_activity_previous_page, page+1, last+1)) { index = page - 1 }
     if (language == "diff") {
         DiffPreview(remember(value, page) { DiffPreviewLines.page(value, page) }, wraps = true)
     } else {
@@ -762,7 +762,7 @@ private fun ActivityPages(label: String, language: String?, value: String, alway
         }
         SelectionContainer { Text(styled, style = TranscriptFonts.toolFont, color = OpenCodeTheme.colors.text) }
     }
-    if (page < last) ActivityButton("Próxima página · ${page+1}/${last+1}") { index = page + 1 }
+    if (page < last) ActivityButton(stringResource(R.string.transcript_activity_next_page, page+1, last+1)) { index = page + 1 }
 }
 
 @Composable

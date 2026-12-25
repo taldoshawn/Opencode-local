@@ -42,8 +42,8 @@ class ActivityReportTests {
             """{"state":"conflict","restored":[],"conflicts":["main.kt"]}""",
         ).copy(name = "file_recovery"))
         assertTrue(report.failed)
-        assertEquals("Conflito de revisão", report.state)
-        assertTrue(report.facts.contains("1 conflito(s)"))
+        assertEquals("Revision conflict", report.state)
+        assertTrue(report.facts.contains("1 conflict"))
     }
     @Test fun acceptedObservationShowsTheRunLinkAndWaitingState() {
         val url = "https://github.com/alice/android/actions/runs/123"
@@ -65,8 +65,8 @@ class ActivityReportTests {
     @Test fun evidenceRequiresAllSteps() {
         val report = ActivityReports.report(runCall("""{"steps":[{"id":"build","state":"failed","exit":7},{"id":"test","state":"pending","ready":false}],"checksPassed":true}""").copy(name="task_checks"))
         assertTrue(report.failed)
-        assertTrue(report.facts.contains("build · saída 7"))
-        assertTrue(report.facts.contains("test · aguarda dependências"))
+        assertTrue(report.facts.contains("build · exit 7"))
+        assertTrue(report.facts.contains("test · waiting for dependencies"))
     }
     @Test fun runMonitorRejectsMismatchesAndPreservesFailure() = kotlinx.coroutines.runBlocking {
         val link = "https://github.com/alice/android/actions/runs/123"
@@ -201,7 +201,7 @@ class ActivityReportTests {
         assertEquals(OpenCodeToolCall.Status.Unverified, OpenCodeToolCall.Status.shell("exited", null))
         assertEquals(OpenCodeToolCall.Status.Interrupted, OpenCodeToolCall.Status.shell("killed", null))
         val unknown = runCall("").copy(name = "read", status = OpenCodeToolCall.Status.Unknown)
-        assertEquals("Estado desconhecido", ActivityReports.report(unknown).state)
+        assertEquals("Unknown state", ActivityReports.report(unknown).state)
     }
 
     @Test fun capturedGitHubExecution() {
@@ -215,19 +215,19 @@ class ActivityReportTests {
         assertTrue(snapshot.finished)
         assertNull(snapshot.warning)
         val report = ActivityReports.report(runCall(snapshot.result))
-        assertEquals("Concluído",report.state)
+        assertEquals("Completed",report.state)
         val name = kotlinx.serialization.json.Json.parseToJsonElement(java.io.File(dir, "jobs.json").readText())
             .jsonObject.getValue("jobs").jsonArray.first().jsonObject.getValue("name").jsonPrimitive.content
         assertTrue(report.facts.any { name in it })
     }
     @Test fun dispatchIsNotSuccess() {
         val report = ActivityReports.report(runCall("Workflow dispatched successfully"))
-        assertTrue(report.state.contains("Solicitado"))
+        assertTrue(report.state.contains("Requested"))
         assertNull(report.link)
         assertTrue(report.facts.any { it.contains("275 ms") })
     }
     @Test fun completedWithoutConclusionIsNotSuccess() {
-        assertTrue(ActivityReports.report(runCall("""{"run_id":123,"status":"completed"}""")).state.contains("desconhecido"))
+        assertTrue(ActivityReports.report(runCall("""{"run_id":123,"status":"completed"}""")).state.contains("unknown"))
     }
     @Test fun failedBuildShowsJobAndStep() {
         val report = ActivityReports.report(runCall("""{"run_id":123,"status":"completed","conclusion":"failure","jobs":[{"name":"arm64","steps":[{"name":"Lint","conclusion":"failure"}]}]}"""))
@@ -239,11 +239,11 @@ class ActivityReportTests {
         assertNull(ActivityReports.report(runCall("""{"html_url":"https://example.com/"}""")).link)
     }
     @Test fun statusMapping() {
-        for ((v,w) in mapOf("queued" to "Aguardando", "in_progress" to "Em execução", "cancelled" to "Cancelado","success" to "Concluído"))
+        for ((v,w) in mapOf("queued" to "Waiting", "in_progress" to "Running", "cancelled" to "Cancelled","success" to "Completed"))
             assertEquals(w,ActivityReports.report(runCall("""{"run_id":123,"conclusion":"$v"}""")).state)
     }
     @Test fun genericSuccessIsNotWorkflowOutcome() {
-        assertTrue(ActivityReports.report(runCall("""{"status":"success"}""")).state.contains("Solicitado"))
+        assertTrue(ActivityReports.report(runCall("""{"status":"success"}""")).state.contains("Requested"))
     }
     @Test fun requiresMatchingBlob() {
         val fields = runCall("").input.obj!! + ("path" to OpenCodeJSONValue.Str("x.kt"))
@@ -254,6 +254,6 @@ class ActivityReportTests {
         assertNull(ActivityReports.comparison(listOf(read.copy(output=listOf("hell")),write),write))
     }
     @Test fun authenticationErrorWins() {
-        assertEquals("Falha de autenticação",ActivityReports.report(runCall("""{"conclusion":"success"}""").copy(status=OpenCodeToolCall.Status.Error,error="HTTP 401")).state)
+        assertEquals("Couldn’t authenticate",ActivityReports.report(runCall("""{"conclusion":"success"}""").copy(status=OpenCodeToolCall.Status.Error,error="HTTP 401")).state)
     }
 }
