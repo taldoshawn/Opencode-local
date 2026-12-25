@@ -2,6 +2,7 @@ package ai.opencode.feature.session
 
 import ai.opencode.core.ui.ChatGlass
 import ai.opencode.core.ui.OpenCodeTheme
+import ai.opencode.core.ui.floating
 import android.graphics.Bitmap
 import androidx.compose.foundation.Image
 import androidx.compose.runtime.*

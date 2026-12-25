@@ -1,7 +1,7 @@
 name: Testes do OpenCode Local
 on:
   push:
-    branches: [main, codex/android-runtime-audit]
+    branches: [main, codex/android-runtime-audit, codex/beta3-arm64-test]
   pull_request:
     branches: [main]
   workflow_dispatch:

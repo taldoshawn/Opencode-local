@@ -1,7 +1,7 @@
 name: Chat Android emulator
 on:
   push:
-    branches: [codex/emulator-chat-29-31, codex/mobile-orquestrador, codex/android-runtime-audit]
+    branches: [codex/emulator-chat-29-31, codex/mobile-orquestrador, codex/android-runtime-audit, codex/beta3-arm64-test]
 permissions:
   contents: read
   actions: read
