@@ -17,6 +17,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.ensureActive
 
 class LocalEngineService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -61,8 +62,12 @@ class LocalEngineService : Service() {
                         client.checkHealth()
                     }
                     delay(5000)
-                } catch (e: kotlinx.coroutines.CancellationException) { throw e }
-                catch (_: Exception) { delay(backoff); backoff = (backoff * 2).coerceAtMost(60000L) }
+                } catch (_: Exception) {
+                    // A startup timeout cancels only its own scope.
+                    ensureActive()
+                    delay(backoff)
+                    backoff = (backoff * 2).coerceAtMost(60000L)
+                }
             }
         }
         return START_STICKY
