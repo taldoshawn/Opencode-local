@@ -1,0 +1,29 @@
+<resources>
+    <string name="local_files_path_outside">Caminho fora da pasta do aplicativo</string>
+    <string name="local_files_folder_missing">A pasta não existe</string>
+    <string name="local_files_list_denied">Sem permissão para listar esta pasta</string>
+    <string name="local_files_read_only">Arquivo interno somente para consulta; bancos não são editáveis como texto</string>
+    <string name="local_files_too_large">O editor aceita arquivos de até 1 MiB</string>
+    <string name="local_files_binary">Arquivo binário; não pode ser editado como texto</string>
+    <string name="local_files_changed_or_too_large">O arquivo foi alterado ou excede o limite do editor</string>
+    <string name="local_files_changed_reopen">O arquivo foi alterado desde a abertura. Reabra antes de salvar.</string>
+    <string name="local_files_no_previous">Não há versão anterior disponível</string>
+    <string name="local_files_create_failed">Não foi possível criar a pasta; talvez já exista</string>
+    <string name="local_github_enter_repo">Informe dono/repositório ou o link da página inicial do repositório.</string>
+    <string name="local_github_save_token_first">Salve o token do GitHub primeiro e confira se a integração está ativa.</string>
+    <string name="local_github_metadata">Metadados acessíveis · %1$s · branch %2$s</string>
+    <string name="local_github_moved">Repositório movido. Use o novo link.</string>
+    <string name="local_github_token_invalid">Token inválido ou expirado. Salve um novo token.</string>
+    <string name="local_github_rate_limited">Limite do GitHub. Tente em %1$d s.</string>
+    <string name="local_github_access_denied">Acesso negado. Confira as permissões e a aprovação da organização.</string>
+    <string name="local_github_check_name">Confira o nome e se o token inclui este repositório.</string>
+    <string name="local_github_http_status">GitHub respondeu com HTTP %1$d</string>
+    <string name="local_github_auth_refused">Autenticação do GitHub recusada.</string>
+    <string name="local_github_access_denied_short">Acesso negado pelo GitHub.</string>
+    <string name="local_github_query_limit">Limite de consultas do GitHub atingido.</string>
+    <string name="local_github_run_missing">Execução ausente ou privada. Confira o acesso de leitura a Actions.</string>
+    <string name="local_github_unavailable">GitHub temporariamente indisponível.</string>
+    <string name="local_github_query_failed">Falha ao consultar o GitHub.</string>
+    <string name="local_github_response_too_large">Resposta grande demais. Abra a execução no GitHub.</string>
+    <string name="local_github_connection_failed">Falha de conexão com o GitHub.</string>
+</resources>

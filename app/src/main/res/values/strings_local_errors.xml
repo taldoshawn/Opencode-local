@@ -1,0 +1,29 @@
+<resources>
+    <string name="local_files_path_outside">Path outside the app folder</string>
+    <string name="local_files_folder_missing">The folder does not exist</string>
+    <string name="local_files_list_denied">No permission to list this folder</string>
+    <string name="local_files_read_only">Internal file is read-only; databases cannot be edited as text</string>
+    <string name="local_files_too_large">The editor accepts files up to 1 MiB</string>
+    <string name="local_files_binary">Binary file; cannot be edited as text</string>
+    <string name="local_files_changed_or_too_large">The file was changed or exceeds the editor limit</string>
+    <string name="local_files_changed_reopen">The file changed since it was opened. Reopen before saving.</string>
+    <string name="local_files_no_previous">No previous version available</string>
+    <string name="local_files_create_failed">Couldn’t create the folder; it may already exist</string>
+    <string name="local_github_enter_repo">Enter owner/repository or the repository home page link.</string>
+    <string name="local_github_save_token_first">Save the GitHub token first and check the integration is active.</string>
+    <string name="local_github_metadata">Accessible metadata · %1$s · branch %2$s</string>
+    <string name="local_github_moved">Repository moved. Use the new link.</string>
+    <string name="local_github_token_invalid">Invalid or expired token. Save a new token.</string>
+    <string name="local_github_rate_limited">GitHub limit. Try again in %1$d s.</string>
+    <string name="local_github_access_denied">Access denied. Check permissions and organization approval.</string>
+    <string name="local_github_check_name">Check the name and whether the token includes this repository.</string>
+    <string name="local_github_http_status">GitHub responded with HTTP %1$d</string>
+    <string name="local_github_auth_refused">GitHub authentication refused.</string>
+    <string name="local_github_access_denied_short">Access denied by GitHub.</string>
+    <string name="local_github_query_limit">GitHub query limit reached.</string>
+    <string name="local_github_run_missing">Run missing or private. Check read access to Actions.</string>
+    <string name="local_github_unavailable">GitHub temporarily unavailable.</string>
+    <string name="local_github_query_failed">Couldn’t query GitHub.</string>
+    <string name="local_github_response_too_large">Response too large. Open the run on GitHub.</string>
+    <string name="local_github_connection_failed">GitHub connection failed.</string>
+</resources>

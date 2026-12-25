@@ -1,0 +1,29 @@
+<resources>
+    <string name="local_files_path_outside">Ruta fuera de la carpeta de la app</string>
+    <string name="local_files_folder_missing">La carpeta no existe</string>
+    <string name="local_files_list_denied">Sin permiso para listar esta carpeta</string>
+    <string name="local_files_read_only">Archivo interno de solo lectura; las bases de datos no son editables como texto</string>
+    <string name="local_files_too_large">El editor acepta archivos de hasta 1 MiB</string>
+    <string name="local_files_binary">Archivo binario; no se puede editar como texto</string>
+    <string name="local_files_changed_or_too_large">El archivo cambió o supera el límite del editor</string>
+    <string name="local_files_changed_reopen">El archivo cambió desde que se abrió. Vuelve a abrirlo antes de guardar.</string>
+    <string name="local_files_no_previous">No hay versión anterior disponible</string>
+    <string name="local_files_create_failed">No se pudo crear la carpeta; puede que ya exista</string>
+    <string name="local_github_enter_repo">Ingresa propietario/repositorio o el enlace a la página inicial del repositorio.</string>
+    <string name="local_github_save_token_first">Guarda primero el token de GitHub y revisa si la integración está activa.</string>
+    <string name="local_github_metadata">Metadatos accesibles · %1$s · rama %2$s</string>
+    <string name="local_github_moved">Repositorio movido. Usa el nuevo enlace.</string>
+    <string name="local_github_token_invalid">Token no válido o expirado. Guarda un token nuevo.</string>
+    <string name="local_github_rate_limited">Límite de GitHub. Inténtalo en %1$d s.</string>
+    <string name="local_github_access_denied">Acceso denegado. Revisa los permisos y la aprobación de la organización.</string>
+    <string name="local_github_check_name">Revisa el nombre y si el token incluye este repositorio.</string>
+    <string name="local_github_http_status">GitHub respondió con HTTP %1$d</string>
+    <string name="local_github_auth_refused">Autenticación de GitHub rechazada.</string>
+    <string name="local_github_access_denied_short">Acceso denegado por GitHub.</string>
+    <string name="local_github_query_limit">Límite de consultas de GitHub alcanzado.</string>
+    <string name="local_github_run_missing">Ejecución ausente o privada. Revisa el acceso de lectura a Actions.</string>
+    <string name="local_github_unavailable">GitHub no disponible temporalmente.</string>
+    <string name="local_github_query_failed">No se pudo consultar GitHub.</string>
+    <string name="local_github_response_too_large">Respuesta demasiado grande. Abre la ejecución en GitHub.</string>
+    <string name="local_github_connection_failed">Falló la conexión con GitHub.</string>
+</resources>

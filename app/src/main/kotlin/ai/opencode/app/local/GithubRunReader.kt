@@ -1,6 +1,8 @@
 package ai.opencode.app.local
 
+import ai.opencode.app.R
 import ai.opencode.core.io.readUpToCompat
+import ai.opencode.core.strings.localized
 
 import ai.opencode.core.dependencies.AppContext
 import ai.opencode.core.dependencies.DependencyKey
@@ -30,8 +32,8 @@ internal class GithubRunReader(private val files: LocalFiles) {
     fun checkRepository(input: String): String {
         val repo = input.removePrefix("https://github.com/").trimEnd('/').removeSuffix(".git")
         if (!Regex("[a-zA-Z0-9_-][a-zA-Z0-9_.-]{0,99}/[a-zA-Z0-9_-][a-zA-Z0-9_.-]{0,99}").matches(repo))
-            return "Informe dono/repositório ou o link da página inicial do repositório."
-        val auth = authorization() ?: return "Salve o token do GitHub primeiro e confira se a integração está ativa."
+            return localized(R.string.local_github_enter_repo)
+        val auth = authorization() ?: return localized(R.string.local_github_save_token_first)
         val request = URL("https://api.github.com/repos/$repo").openConnection() as HttpsURLConnection
         try {
             request.instanceFollowRedirects = false
@@ -44,14 +46,14 @@ internal class GithubRunReader(private val files: LocalFiles) {
                 200 -> {
                     val bytes = request.inputStream.use { it.readUpToCompat(262144) }
                     val data = org.json.JSONObject(bytes.toString(Charsets.UTF_8))
-                    "Metadados acessíveis · " + data.getString("full_name") + " · branch " + data.optString("default_branch", "—")
+                    localized(R.string.local_github_metadata, data.getString("full_name"), data.optString("default_branch", "—"))
                 }
-                301, 302, 307, 308 -> "Repositório movido. Use o novo link."
-                401 -> "Token inválido ou expirado. Salve um novo token."
-                403, 429 -> retryAfter(request)?.let { "Limite do GitHub. Tente em " + (it / 1000) + " s." }
-                    ?: "Acesso negado. Confira as permissões e a aprovação da organização."
-                404 -> "Confira o nome e se o token inclui este repositório."
-                else -> "GitHub respondeu com HTTP " + request.responseCode
+                301, 302, 307, 308 -> localized(R.string.local_github_moved)
+                401 -> localized(R.string.local_github_token_invalid)
+                403, 429 -> retryAfter(request)?.let { localized(R.string.local_github_rate_limited, it / 1000) }
+                    ?: localized(R.string.local_github_access_denied)
+                404 -> localized(R.string.local_github_check_name)
+                else -> localized(R.string.local_github_http_status, request.responseCode)
             }
         } finally { request.disconnect() }
     }
@@ -69,24 +71,24 @@ internal class GithubRunReader(private val files: LocalFiles) {
             if (auth != null) request.setRequestProperty("Authorization",auth)
             when (request.responseCode) {
                 200 -> Unit
-                401 -> throw RunReadException("Autenticação do GitHub recusada.")
+                401 -> throw RunReadException(localized(R.string.local_github_auth_refused))
                 403 -> {
                     val retry = retryAfter(request)
                     throw RunReadException(
-                        if (retry == null) "Acesso negado pelo GitHub." else "Limite de consultas do GitHub atingido.",
+                        if (retry == null) localized(R.string.local_github_access_denied_short) else localized(R.string.local_github_query_limit),
                         retry,
                     )
                 }
-                429 -> throw RunReadException("Limite de consultas do GitHub atingido.", retryAfter(request) ?: 60_000L)
-                404 -> throw RunReadException("Execução ausente ou privada. Confira o acesso de leitura a Actions.")
-                in 500..599 -> throw RunReadException("GitHub temporariamente indisponível.", retryAfter(request) ?: 15_000L)
-                else -> throw RunReadException("Falha ao consultar o GitHub.")
+                429 -> throw RunReadException(localized(R.string.local_github_query_limit), retryAfter(request) ?: 60_000L)
+                404 -> throw RunReadException(localized(R.string.local_github_run_missing))
+                in 500..599 -> throw RunReadException(localized(R.string.local_github_unavailable), retryAfter(request) ?: 15_000L)
+                else -> throw RunReadException(localized(R.string.local_github_query_failed))
             }
             val bytes = request.inputStream.use { it.readUpToCompat(512001) }
-            require(bytes.size <= 512000) { "Resposta grande demais. Abra a execução no GitHub." }
+            require(bytes.size <= 512000) { localized(R.string.local_github_response_too_large) }
             bytes.toString(Charsets.UTF_8)
         } catch (_: IOException) {
-            throw RunReadException("Falha de conexão com o GitHub.", 15_000L)
+            throw RunReadException(localized(R.string.local_github_connection_failed), 15_000L)
         } finally {
             request.disconnect()
         }

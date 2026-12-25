@@ -42,7 +42,7 @@ class LocalIntegrationsTests {
         assertFalse(service.read().toString().contains("fixture-one"))
         assertThrows(IllegalArgumentException::class.java) { service.remote("github","https://example.org","fixture-three") }
         assertEquals("Bearer fixture-two",reader.authorization())
-        assertTrue(reader.checkRepository("https://example.org/a/b").startsWith("Informe"))
+        assertTrue(reader.checkRepository("https://example.org/a/b").startsWith("Enter"))
         assertThrows(IllegalArgumentException::class.java) { GithubArtifact.signedTarget("https://example.org/zip") }
     }
 
