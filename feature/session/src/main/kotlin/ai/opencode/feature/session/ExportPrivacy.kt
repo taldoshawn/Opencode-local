@@ -1,5 +1,6 @@
 package ai.opencode.feature.session
 
+import ai.opencode.core.strings.localized
 import kotlinx.serialization.json.*
 
 /** A public transcript is built from visible text. Never copy opaque plugin data, even for a future part type. */
@@ -18,7 +19,7 @@ object ExportPrivacy {
     private fun maskConfig(value: JsonElement): JsonElement = when (value) {
         is JsonArray -> JsonArray(value.map(::maskConfig))
         is JsonObject -> JsonObject(value.mapValues { (key, item) ->
-            if (key.lowercase() in setOf("mcp","plugins","headers","env","environment","credentials","auth","cookies")) JsonPrimitive("[oculto]")
+            if (key.lowercase() in setOf("mcp","plugins","headers","env","environment","credentials","auth","cookies")) JsonPrimitive(localized(R.string.session_export_hidden))
             else maskConfig(item)
         })
         else -> value
@@ -38,14 +39,14 @@ object ExportPrivacy {
         val name = (part.plain("name") ?: part.plain("tool"))
             ?.takeIf { it.matches(Regex("[a-zA-Z0-9_.-]{1,120}")) } ?: "tool"
         val status = when (state?.plain("status")) {
-            "completed", "success" -> "concluída"
-            "failed", "error" -> "falhou"
-            "streaming", "running" -> "em execução"
-            "waiting", "queued", "pending" -> "pendente"
-            "interrupted", "aborted", "cancelled", "canceled" -> "cancelada"
-            else -> "estado indisponível"
+            "completed", "success" -> localized(R.string.session_export_status_completed)
+            "failed", "error" -> localized(R.string.session_export_status_failed)
+            "streaming", "running" -> localized(R.string.session_export_status_running)
+            "waiting", "queued", "pending" -> localized(R.string.session_export_status_pending)
+            "interrupted", "aborted", "cancelled", "canceled" -> localized(R.string.session_export_status_cancelled)
+            else -> localized(R.string.session_export_status_unavailable)
         }
-        val summary = "Ferramenta `" + clean(name) + "` · " + status
+        val summary = localized(R.string.session_export_tool_summary, clean(name), status)
         if (!detailed || state == null) return summary
         val lines = (state["content"] as? JsonArray).orEmpty().mapNotNull {
             (it as? JsonObject)?.takeIf { p -> p.plain("type") == "text" }?.plain("text")?.let { text -> clean(text) }
@@ -63,16 +64,16 @@ object ExportPrivacy {
         val facts = buildList<String> {
             (metadata?.get("exit") as? JsonPrimitive)?.intOrNull?.let { add("exit = $it") }
             if (name in setOf("subagent","task")) {
-                metadata?.plain("sessionID")?.takeIf { it.matches(Regex("ses_[a-zA-Z0-9_-]+")) }?.let { add("Subagente · $it") }
+                metadata?.plain("sessionID")?.takeIf { it.matches(Regex("ses_[a-zA-Z0-9_-]+")) }?.let { add(localized(R.string.session_export_subagent, it)) }
             }
             for (value in (metadata?.get("files") as? JsonArray).orEmpty()) {
                 val file = value as? JsonObject ?: continue
                 val path = file.plain("file") ?: continue
                 val patch = file.plain("patch").orEmpty()
                 val action = when {
-                    patch.contains("--- /dev/null") || patch.contains("*** Add File:") -> "Criado"
-                    patch.contains("+++ /dev/null") || patch.contains("*** Delete File:") -> "Excluído"
-                    else -> "Alterado"
+                    patch.contains("--- /dev/null") || patch.contains("*** Add File:") -> localized(R.string.session_export_file_created)
+                    patch.contains("+++ /dev/null") || patch.contains("*** Delete File:") -> localized(R.string.session_export_file_deleted)
+                    else -> localized(R.string.session_export_file_changed)
                 }
                 add("$action · $path")
             }
@@ -114,14 +115,14 @@ object ExportPrivacy {
                 "user" -> {
                     val text = direct?.takeIf { it.isNotBlank() } ?: visibleParts.filter { it.plain("type") == "text" }.mapNotNull { it.plain("text") }.joinToString("\n")
                     val files = (item["files"] as? JsonArray).orEmpty().mapNotNull { (it as? JsonObject)?.plain("name") }
-                    put("text",clean((listOf(text) + files.map { "Anexo · $it" }).joinToString("\n")))
+                    put("text",clean((listOf(text) + files.map { localized(R.string.session_export_attachment, it) }).joinToString("\n")))
                 }
                 "shell" -> {
-                    put("command", if (detailed) clean(item.plain("command")) else "[oculto]")
+                    put("command", if (detailed) clean(item.plain("command")) else localized(R.string.session_export_hidden))
                     val result = item["output"] as? JsonObject
                     val output = listOfNotNull(result?.plain("output") ?: item.plain("output"), result?.plain("stderr"), item.plain("stderr"),
                         (item["exit"] as? JsonPrimitive)?.content?.let { "exit = $it" }).joinToString("\n")
-                    put("output",buildJsonObject { put("output",if (detailed) clean(output) else "[oculto]") })
+                    put("output",buildJsonObject { put("output",if (detailed) clean(output) else localized(R.string.session_export_hidden)) })
                 }
                 "assistant" -> put("content",buildJsonArray {
                     var hasText = false
@@ -147,10 +148,10 @@ object ExportPrivacy {
                     ((info ?: item)["retry"] as? JsonObject)?.let { retry ->
                         val attempt = (retry["attempt"] as? JsonPrimitive)?.intOrNull
                         val reason = (retry["error"] as? JsonObject)?.plain("message")
-                        addText(clean(listOfNotNull("Nova tentativa",attempt?.toString(),reason).joinToString(" · ")))
+                        addText(clean(listOfNotNull(localized(R.string.session_export_retry),attempt?.toString(),reason).joinToString(" · ")))
                     }
                     ((info ?: item)["error"] as? JsonObject)?.let { err ->
-                        (err.plain("message") ?: (err["data"] as? JsonObject)?.plain("message"))?.let { addText(clean("Erro · " + it)) }
+                        (err.plain("message") ?: (err["data"] as? JsonObject)?.plain("message"))?.let { addText(clean(localized(R.string.session_export_error_prefix, it))) }
                     }
                 })
             }

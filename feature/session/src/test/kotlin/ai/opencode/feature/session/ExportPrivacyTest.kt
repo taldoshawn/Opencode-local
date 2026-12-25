@@ -25,8 +25,8 @@ class ExportPrivacyTest {
             ]}]}}""".encodeToByteArray()
         val tree = SessionTreeExport.collect(client,server,"ses_main",input)
         val output = SessionExport.content(tree,OpenCodeExportFormat.Markdown).decodeToString()
-        assertTrue(output.contains("resultado-filho") && output.contains("indisponível"))
-        assertTrue(output.contains("Nova tentativa") && output.contains("Excluído · a.kt"))
+        assertTrue(output.contains("resultado-filho") && output.contains("unavailable"))
+        assertTrue(output.contains("New attempt") && output.contains("Deleted · a.kt"))
     }
 
     @Test fun filtersConfigPrintedByShell() {
@@ -46,7 +46,7 @@ class ExportPrivacyTest {
             for (format in OpenCodeExportFormat.entries) {
                 val text = SessionExport.content(bytes, format).decodeToString()
                 assertTrue(text.contains("teste") && text.contains("pronto"))
-                assertTrue(text.contains("github_list_commits") && text.contains("concluída"))
+                assertTrue(text.contains("github_list_commits") && text.contains("completed"))
                 assertTrue(text.contains("saida"))
                 assertFalse(text.contains("private-input") || text.contains("internal-only") || text.contains("ghp_"))
             }

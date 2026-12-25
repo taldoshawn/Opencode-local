@@ -1,0 +1,21 @@
+<resources>
+    <string name="session_export_hidden">[hidden]</string>
+    <string name="session_export_status_completed">completed</string>
+    <string name="session_export_status_failed">failed</string>
+    <string name="session_export_status_running">running</string>
+    <string name="session_export_status_pending">pending</string>
+    <string name="session_export_status_cancelled">cancelled</string>
+    <string name="session_export_status_unavailable">state unavailable</string>
+    <string name="session_export_tool_summary">Tool `%1$s` · %2$s</string>
+    <string name="session_export_subagent">Subagent · %1$s</string>
+    <string name="session_export_file_created">Created</string>
+    <string name="session_export_file_deleted">Deleted</string>
+    <string name="session_export_file_changed">Changed</string>
+    <string name="session_export_attachment">Attachment · %1$s</string>
+    <string name="session_export_retry">New attempt</string>
+    <string name="session_export_error_prefix">Error · %1$s</string>
+    <string name="session_tree_start">Start of subagent %1$s · source session %2$s</string>
+    <string name="session_tree_task">Task · %1$s</string>
+    <string name="session_tree_end">End of subagent %1$s history</string>
+    <string name="session_tree_unavailable">Subagent %1$s history unavailable or link not confirmed.</string>
+</resources>

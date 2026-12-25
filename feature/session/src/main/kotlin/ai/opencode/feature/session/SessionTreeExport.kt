@@ -1,5 +1,6 @@
 package ai.opencode.feature.session
 
+import ai.opencode.core.strings.localized
 import ai.opencode.server.OpenCodeClient
 import ai.opencode.server.OpenCodeServer
 import kotlinx.coroutines.CancellationException
@@ -47,23 +48,23 @@ object SessionTreeExport {
                     check(session.id == child && session.parentID == parent)
                     val source = Json.parseToJsonElement(client.exportSession(server,child).decodeToString()).jsonObject
                     val transfer = source["data"] as? JsonObject ?: source
-                    val rows = transfer["messages"] as? JsonArray ?: error("Sem histórico")
+                    val rows = transfer["messages"] as? JsonArray ?: error(localized(R.string.session_export_no_history))
                     check((transfer["info"] as? JsonObject)?.string("id") == child)
                     enqueue(child,rows)
-                    note("Início do subagente $child · sessão de origem $parent")
+                    note(localized(R.string.session_tree_start, child, parent))
                     val history = ExportPrivacy.sanitize(transfer).getValue("messages").jsonArray
                     for (entry in history) {
                         val row = entry.jsonObject
                         val body = when (row.string("type")) {
-                            "user" -> "Tarefa · " + row.string("text").orEmpty()
+                            "user" -> localized(R.string.session_tree_task, row.string("text").orEmpty())
                             "shell" -> "$ " + row.string("command").orEmpty() + "\n" + (row["output"] as? JsonObject)?.string("output").orEmpty()
                             else -> (row["content"] as? JsonArray).orEmpty().joinToString("\n") { it.jsonObject.string("text").orEmpty() }
                         }
                         note("[$child] " + body)
                     }
-                    note("Fim do histórico do subagente $child")
+                    note(localized(R.string.session_tree_end, child))
                 } catch (e: CancellationException) { throw e }
-                catch (_: Exception) { note("Histórico do subagente $child indisponível ou vínculo não confirmado.") }
+                catch (_: Exception) { note(localized(R.string.session_tree_unavailable, child)) }
             }
             buildJsonObject { put("data",JsonObject(data + ("messages" to JsonArray(merged)))) }.toString().encodeToByteArray()
         }

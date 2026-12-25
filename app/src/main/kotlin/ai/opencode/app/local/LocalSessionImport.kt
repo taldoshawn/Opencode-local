@@ -16,7 +16,7 @@ import kotlinx.serialization.json.putJsonObject
 internal object LocalSessionImport {
     private val maxBytes get() = (Runtime.getRuntime().maxMemory() / 12).coerceAtMost(Int.MAX_VALUE.toLong() - 1).toInt()
     private val jsonSessionID = Regex("ses_[A-Za-z0-9_-]{1,128}")
-    private val roles = Regex("^## (User|Assistant|Shell|Usuário|Assistente)[ \\t]*$")
+    private val roles = Regex("^## (User|Assistant|Shell|Usuário|Assistente|Usuario|Asistente)[ \\t]*$")
     private val fences = Regex("^ {0,3}(`{3,}|~{3,})(.*)$")
 
     class Invalid : Exception()
@@ -161,7 +161,7 @@ internal object LocalSessionImport {
                 val heading = roles.matchEntire(line)?.groupValues?.get(1)
                 if (heading != null && (divider >= start || offset == 0)) {
                     role?.let { messages.add(it to content.substring(start, divider).trim()) }
-                    role = if (heading == "User" || heading == "Usuário") "user" else "assistant"
+                    role = if (heading == "User" || heading == "Usuário" || heading == "Usuario") "user" else "assistant"
                     start = offset + line.length + 1
                 }
                 divider = -1
