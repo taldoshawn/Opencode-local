@@ -12,6 +12,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.semantics.SemanticsOwner
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -43,9 +44,13 @@ class PromptRenderTests {
         fun descendants(node:SemanticsNode):List<SemanticsNode> = listOf(node)+node.children.flatMap(::descendants)
         fun nodes()=owner?.rootSemanticsNode?.let(::descendants).orEmpty()
         fun text(node:SemanticsNode)=node.config.getOrNull(SemanticsProperties.Text)?.joinToString { it.text }.orEmpty()
+        fun pump() {
+            Snapshot.sendApplyNotifications()
+            repeat(4) { shadowOf(Looper.getMainLooper()).idleFor(20, TimeUnit.MILLISECONDS) }
+        }
         fun waitFor(label:String, ready: (SemanticsNode) -> Boolean = { true }):SemanticsNode {
             repeat(100) {
-                shadowOf(Looper.getMainLooper()).idleFor(32,TimeUnit.MILLISECONDS)
+                pump()
                 nodes().firstOrNull { text(it).contains(label) && ready(it) }?.let { return it }
                 Thread.sleep(3)
             }
@@ -54,12 +59,24 @@ class PromptRenderTests {
         fun scrollTo(index: Int) {
             val node = waitFor("") { it.config.contains(SemanticsActions.ScrollToIndex) }
             check(node.config.getOrNull(SemanticsActions.ScrollToIndex)?.action?.invoke(index) == true)
+            pump()
+        }
+        fun waitForEditor(title: String, body: String) {
+            repeat(100) {
+                pump()
+                val editable = owner?.unmergedRootSemanticsNode?.let(::descendants).orEmpty()
+                    .mapNotNull { it.config.getOrNull(SemanticsProperties.EditableText)?.text }
+                if (title in editable && body in editable) return
+                Thread.sleep(3)
+            }
+            error("Duplicated prompt did not populate title and body")
         }
         fun click(label:String) {
             val node=waitFor(label) {
                 !it.config.contains(SemanticsProperties.Disabled) && it.config.contains(SemanticsActions.OnClick)
             }
-            check(node.config.getOrNull(SemanticsActions.OnClick)?.action?.invoke()==true)
+            check(Snapshot.withMutableSnapshot { node.config.getOrNull(SemanticsActions.OnClick)?.action?.invoke() } == true)
+            pump()
         }
         try {
             activity.setContent {
@@ -75,8 +92,9 @@ class PromptRenderTests {
             click("Insert in draft")
             Assert.assertEquals("Insert this",draft)
             click("Duplicate")
-            shadowOf(Looper.getMainLooper()).idleFor(100,TimeUnit.MILLISECONDS)
             scrollTo(0)
+            waitForEditor("Local prompt", "Insert this")
+            Assert.assertEquals(1,saved.value.values.count { it[0]=="demo" })
             click("Save")
             Assert.assertEquals(2,saved.value.values.count { it == listOf("demo","Local prompt","demo","Insert this") })
             Assert.assertEquals(listOf("other","Private prompt","other","Never show"),saved.value["b"])

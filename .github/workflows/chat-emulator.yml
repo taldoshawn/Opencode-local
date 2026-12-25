@@ -117,7 +117,18 @@ jobs:
           adb exec-out screencap -p > evidence/chat.png
           pkg=ai.opencode.standalone.recovery
           adb shell dumpsys meminfo "$pkg" > evidence/memory.txt
-          adb shell am send-trim-memory "$pkg" RUNNING_LOW
+          if trim_output=$(adb shell am send-trim-memory "$pkg" RUNNING_LOW 2>&1); then
+            trim_status=requested
+          elif grep -Fq 'Unable to set a higher trim level than current level' <<< "$trim_output"; then
+            trim_status=already-at-or-above-running-low
+          else
+            printf '%s\n' "$trim_output" >&2
+            exit 1
+          fi
+          printf '%s\n%s\n' "$trim_status" "$trim_output" > evidence/trim.txt
+          sleep 2
+          adb shell pidof "$pkg"
+          adb shell dumpsys meminfo "$pkg" > evidence/trim-memory.txt
           adb shell am force-stop "$pkg"
           adb shell run-as "$pkg" mkdir -p files
           adb shell "run-as '$pkg' sh -c 'printf %s update-probe > files/update-marker'"
