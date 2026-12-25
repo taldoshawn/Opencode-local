@@ -24,6 +24,7 @@ if bool(args.qemu) != bool(args.bionic_root):
 
 glm53, latest = 'z-ai/glm-5.3:free', '~z-ai/glm-latest:free'
 new_id = 'vendor/future-release:free'
+effort_id = 'vendor/future-reasoning:free'
 published = threading.Event()
 requests = []
 bridge_token = 'Bearer ' + 'A' * 43
@@ -33,7 +34,7 @@ def chat(model_id):
     return {
         'id': model_id, 'name': model_id, 'created': 1787151053,
         'architecture': {'input_modalities': ['text'], 'output_modalities': ['text']},
-        'supported_parameters': ['tools', 'reasoning_effort'],
+        'supported_parameters': ['tools'] + (['reasoning_effort'] if model_id != new_id else []),
         'pricing': {'prompt': '0', 'completion': '0'}, 'context_length': 1048576,
         'top_provider': {'max_completion_tokens': 943718},
         'endpoints': ['/api/v1/chat/completions'],
@@ -59,7 +60,7 @@ class Fixture(http.server.BaseHTTPRequestHandler):
         if self.headers.get('Authorization') != 'Bearer fixture-key':
             self.send_error(401)
             return
-        models = [glm53, new_id] if published.is_set() else [glm53, latest]
+        models = [glm53, new_id, effort_id] if published.is_set() else [glm53, latest]
         requests.append(models)
         self.reply({'data': [chat(model) for model in models]})
 
@@ -136,7 +137,7 @@ with tempfile.TemporaryDirectory(prefix='openrouter-refresh-') as state, \
 
             initial = until(lambda: catalog([glm53, latest]), 120 if args.qemu else 15)
             assert all(m['cost'][0]['input'] == m['cost'][0]['output'] == 0 for m in initial.values())
-            assert all(m['capabilities']['tools'] and m['variants'] == [] for m in initial.values())
+            assert all(m['capabilities']['tools'] and m['variants'] for m in initial.values())
             assert all(m['limit']['context'] == 1048576 for m in initial.values())
             with api('/api/session', {}) as result:
                 session = json.load(result)['data']['id']
@@ -155,7 +156,7 @@ with tempfile.TemporaryDirectory(prefix='openrouter-refresh-') as state, \
                     request = urllib.request.Request(url + '/api/event?types=model.updated', headers=headers)
                     with opener.open(request, timeout=120 if args.qemu else 45) as stream:
                         for line in stream:
-                            if b'"type":"model.updated"' in line and catalog([glm53, new_id]):
+                            if b'"type":"model.updated"' in line and catalog([glm53, new_id, effort_id]):
                                 event.set()
                                 return
                 except (OSError, ValueError):
@@ -163,9 +164,16 @@ with tempfile.TemporaryDirectory(prefix='openrouter-refresh-') as state, \
 
             threading.Thread(target=observe, daemon=True).start()
             published.set()
-            until(lambda: catalog([glm53, new_id]), 100 if args.qemu else 42)
+            refreshed = until(lambda: catalog([glm53, new_id, effort_id]), 100 if args.qemu else 42)
+            assert refreshed[new_id]['capabilities']['tools'] and refreshed[new_id]['variants'] == []
+            assert refreshed[glm53]['variants']
+            assert refreshed[effort_id]['capabilities']['tools']
+            assert refreshed[effort_id]['variants'] == [
+                {'id': level, 'settings': {'reasoning': {'effort': level}}}
+                for level in ('low', 'medium', 'high')
+            ], refreshed[effort_id]['variants']
             assert event.wait(15 if args.qemu else 5), 'Catalog refresh did not publish model.updated'
-            assert len(requests) >= 2 and requests[-1] == [glm53, new_id], requests
+            assert len(requests) >= 2 and requests[-1] == [glm53, new_id, effort_id], requests
             print('New release appeared and the withdrawn model disappeared without restarting the engine.', flush=True)
         except BaseException:
             log.seek(0)
