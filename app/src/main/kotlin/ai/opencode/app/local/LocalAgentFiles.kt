@@ -101,41 +101,49 @@ class LocalAgentFiles(private val files: LocalFiles) {
         val temporary = java.io.File(files.root, ".runtime-agents-${UUID.randomUUID()}.tmp")
         try {
             java.nio.file.Files.newBufferedWriter(temporary.toPath(), Charsets.UTF_8, java.nio.file.StandardOpenOption.CREATE_NEW, java.nio.file.StandardOpenOption.WRITE).use { output ->
-                output.write("{\"agents\":{\"android-review\":")
-                output.write(reviewer().toString())
-                val taken = listMetadata().map { it.name.lowercase() }.toSet()
-                for ((role, purpose) in mapOf(
+                val taken = listMetadata().map { it.name.trim().lowercase() }.toSet()
+                val models = specialistModels()
+                val specialists = linkedMapOf(
+                    "android-review" to null,
                     "android-investigator" to "Localize causa e dependências com referências a arquivos e linhas.",
                     "android-tester" to "Proponha casos de teste reproduzíveis, analise falhas e indique lacunas. Não alegue execução.",
                     "android-optimizer" to "Procure gargalos de RAM, CPU e tokens. Dê prioridades e métricas para validação.",
-                    "android-programmer" to "Desenhe um patch mínimo com arquivos afetados, invariantes e tratamento de erros."
-                )) {
-                    if (role in taken) continue
-                    val spec = reviewer().put("description", purpose)
+                    "android-programmer" to "Desenhe um patch mínimo com arquivos afetados, invariantes e tratamento de erros.",
+                ).filterKeys { it !in taken }
+                output.write("{\"agents\":{")
+                val delegation = JSONArray().put(delegationRule("*", "deny"))
+                for ((role, purpose) in specialists) {
+                    val spec = reviewer().put("steps", 6)
+                    if (purpose != null) spec.put("description", purpose)
                         .put("system", purpose + " Somente leitura. Devolva evidência e próximos passos em até 600 tokens. Não delegue.")
-                    output.write("," + JSONObject.quote(role) + ":" + spec.toString())
+                    models.optString(role).takeIf { it.matches(modelID) }?.let { spec.put("model", it) }
+                    delegation.put(delegationRule(role, "allow"))
+                    output.write(JSONObject.quote(role) + ":" + spec.toString() + ",")
                 }
                 // Preserve custom agents, including an existing "orquestrador".
                 var coordinator = "orquestrador"
                 var suffix = 1
                 while (coordinator in taken) coordinator = "orquestrador-" + suffix++
-                val specialists = listOf("android-investigator", "android-tester", "android-optimizer", "android-programmer")
-                    .filterNot { it in taken }
                 val orchestration = JSONObject()
                     .put("mode", Mode.Primary.wireValue)
+                    .put("permissions", delegation)
+                    .put("steps", 28)
                     .put("description", "Orquestrador · coordena especialistas, implementa e verifica")
                     .put("system", """
                         Coordene a tarefa no projeto atual. Resolva perguntas simples diretamente.
                         Para tarefas complexas, divida em entregas verificáveis. Use a ferramenta subagent
                         com agent, description e prompt para delegar análises independentes a especialistas
-                        disponíveis: ${specialists.joinToString()}. Use no máximo dois simultaneamente.
+                        disponíveis: ${specialists.keys.joinToString()}. Delegue uma tarefa por chamada, até duas
+                        simultâneas se houver memória. Não consulte o progresso em loop. Ao atingir a cota,
+                        encerre o turno e aguarde o relatório automático antes de iniciar outra tarefa.
+                        Se a memória estiver crítica, trabalhe sem delegar.
                         Eles só leem. Não compartilhe segredos. Aguarde os resultados antes de depender deles.
                         Confira as evidências e resolva divergências. Só você edita arquivos e executa testes,
-                        respeitando as permissões e o escopo do pedido. Peça revisão do diff ao android-review
+                        respeitando as permissões e o escopo do pedido. Peça revisão do diff a um especialista disponível
                         em mudanças relevantes. Se a delegação falhar, continue localmente e informe a limitação.
                         Relate alterações, resultados reais e verificações pendentes.
                     """.trimIndent())
-                output.write("," + JSONObject.quote(coordinator) + ":" + orchestration.toString())
+                output.write(JSONObject.quote(coordinator) + ":" + orchestration.toString())
                 output.write(",\"jailbreak\":")
                 val jailbreak = JSONObject()
                     .put("mode", Mode.Primary.wireValue)
@@ -164,6 +172,16 @@ class LocalAgentFiles(private val files: LocalFiles) {
             return destination
         } finally { temporary.delete() }
     }
+    private val modelID = Regex("""[\w.-]+/[\w.:/-]+(?:#[\w.-]+)?""")
+
+    private fun specialistModels(): JSONObject = runCatching {
+        val file = files.resolve("home/.config/opencode/android-models.json")
+        if (file.isFile && file.length() in 1L..16384L) JSONObject(file.readText()) else JSONObject()
+    }.getOrElse { JSONObject() }
+
+    private fun delegationRule(resource: String, effect: String) = JSONObject()
+        .put("action", "subagent").put("resource", resource).put("effect", effect)
+
     private fun reviewer(): JSONObject {
         val permissions = JSONArray()
         fun rule(action: String, resource: String, effect: String) {
