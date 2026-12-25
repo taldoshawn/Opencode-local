@@ -26,9 +26,6 @@
     <string name="core_experiment_sound_effects_title">Efektet zanore</string>
     <string name="core_experiment_server_address_links_title">Hap lidhjet sipas adresës së serverit</string>
     <string name="core_experiment_in_app_browser_title">Shfletuesi brenda aplikacionit</string>
-    <string name="core_experiment_since_you_left_title">Që kur u largove</string>
-    <string name="core_experiment_session_switcher_title">Ndërruesi i sesioneve</string>
-    <string name="core_experiment_server_title_switch_title">Titulli shërben si çelës</string>
     <string name="core_experiment_group_composer_title">Shkrimi i mesazheve</string>
     <string name="core_experiment_group_calls_title">Thirrjet</string>
     <string name="core_experiment_group_transcript_title">Transkripti</string>

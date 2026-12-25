@@ -26,9 +26,6 @@
     <string name="core_experiment_sound_effects_title">Ovoz effektlari</string>
     <string name="core_experiment_server_address_links_title">Havolalarni server manzili bo‘yicha ochish</string>
     <string name="core_experiment_in_app_browser_title">Ilova ichidagi brauzer</string>
-    <string name="core_experiment_since_you_left_title">Siz yo‘qligingizda</string>
-    <string name="core_experiment_session_switcher_title">Sessiyalarni almashtirish</string>
-    <string name="core_experiment_server_title_switch_title">Sarlavha orqali almashtirish</string>
     <string name="core_experiment_group_composer_title">Xabar yozish</string>
     <string name="core_experiment_group_calls_title">Qo‘ng‘iroqlar</string>
     <string name="core_experiment_group_transcript_title">Suhbat matni</string>

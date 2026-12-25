@@ -26,9 +26,6 @@
     <string name="core_experiment_sound_effects_title">Kesan bunyi</string>
     <string name="core_experiment_server_address_links_title">Buka pautan mengikut alamat pelayan</string>
     <string name="core_experiment_in_app_browser_title">Pelayar dalam aplikasi</string>
-    <string name="core_experiment_since_you_left_title">Sejak anda pergi</string>
-    <string name="core_experiment_session_switcher_title">Penukar sesi</string>
-    <string name="core_experiment_server_title_switch_title">Tajuk sebagai suis</string>
     <string name="core_experiment_group_composer_title">Ruang karang</string>
     <string name="core_experiment_group_calls_title">Panggilan</string>
     <string name="core_experiment_group_transcript_title">Transkrip</string>

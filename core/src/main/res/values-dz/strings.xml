@@ -26,9 +26,6 @@
     <string name="core_experiment_sound_effects_title">སྒྲའི་ནུས་པ།</string>
     <string name="core_experiment_server_address_links_title">སར་བར་ཁ་བྱང་ལྟར་འབྲེལ་མཐུད་ཁ་ཕྱེ།</string>
     <string name="core_experiment_in_app_browser_title">གློག་རིམ་ནང་གི་བརའུ་ཟར།</string>
-    <string name="core_experiment_since_you_left_title">ཁྱོད་འཐོན་སོང་ཞིནམ་ལས།</string>
-    <string name="core_experiment_session_switcher_title">ལཱ་ཡུན་སོར་མི།</string>
-    <string name="core_experiment_server_title_switch_title">མགོ་མིང་ལས་སོར།</string>
     <string name="core_experiment_group_composer_title">འཕྲིན་དོན་འབྲི་ས།</string>
     <string name="core_experiment_group_calls_title">བོད་བརྡ་ཚུ།</string>
     <string name="core_experiment_group_transcript_title">ཁ་སླབ་ཡིག་འབེབས།</string>

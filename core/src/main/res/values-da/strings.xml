@@ -26,9 +26,6 @@
     <string name="core_experiment_sound_effects_title">Lydeffekter</string>
     <string name="core_experiment_server_address_links_title">Åbn links ud fra serveradresse</string>
     <string name="core_experiment_in_app_browser_title">Browser i appen</string>
-    <string name="core_experiment_since_you_left_title">Siden sidst</string>
-    <string name="core_experiment_session_switcher_title">Sessionsskifter</string>
-    <string name="core_experiment_server_title_switch_title">Skift via titlen</string>
     <string name="core_experiment_group_composer_title">Skrivefelt</string>
     <string name="core_experiment_group_calls_title">Opkald</string>
     <string name="core_experiment_group_transcript_title">Transskription</string>

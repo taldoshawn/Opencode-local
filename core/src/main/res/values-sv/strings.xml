@@ -26,9 +26,6 @@
     <string name="core_experiment_sound_effects_title">Ljudeffekter</string>
     <string name="core_experiment_server_address_links_title">Öppna länkar via serveradress</string>
     <string name="core_experiment_in_app_browser_title">Webbläsare i appen</string>
-    <string name="core_experiment_since_you_left_title">Sedan sist</string>
-    <string name="core_experiment_session_switcher_title">Sessionsväxlare</string>
-    <string name="core_experiment_server_title_switch_title">Växla via rubriken</string>
     <string name="core_experiment_group_composer_title">Meddelandefält</string>
     <string name="core_experiment_group_calls_title">Samtal</string>
     <string name="core_experiment_group_transcript_title">Transkription</string>

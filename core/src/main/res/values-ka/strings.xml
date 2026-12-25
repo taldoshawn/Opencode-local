@@ -26,9 +26,6 @@
     <string name="core_experiment_sound_effects_title">ხმოვანი ეფექტები</string>
     <string name="core_experiment_server_address_links_title">ბმულების გახსნა სერვერის მისამართით</string>
     <string name="core_experiment_in_app_browser_title">ჩაშენებული ბრაუზერი</string>
-    <string name="core_experiment_since_you_left_title">თქვენი არყოფნისას</string>
-    <string name="core_experiment_session_switcher_title">სესიების გადამრთველი</string>
-    <string name="core_experiment_server_title_switch_title">სათაური გადამრთველია</string>
     <string name="core_experiment_group_composer_title">შეტყობინების რედაქტორი</string>
     <string name="core_experiment_group_calls_title">ზარები</string>
     <string name="core_experiment_group_transcript_title">ტრანსკრიპტი</string>

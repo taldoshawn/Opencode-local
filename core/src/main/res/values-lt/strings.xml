@@ -26,9 +26,6 @@
     <string name="core_experiment_sound_effects_title">Garso efektai</string>
     <string name="core_experiment_server_address_links_title">Atidaryti nuorodas pagal serverio adresą</string>
     <string name="core_experiment_in_app_browser_title">Naršyklė programoje</string>
-    <string name="core_experiment_since_you_left_title">Kol jūsų nebuvo</string>
-    <string name="core_experiment_session_switcher_title">Seansų perjungiklis</string>
-    <string name="core_experiment_server_title_switch_title">Pavadinimas – perjungiklis</string>
     <string name="core_experiment_group_composer_title">Rašymo laukas</string>
     <string name="core_experiment_group_calls_title">Skambučiai</string>
     <string name="core_experiment_group_transcript_title">Pokalbio išrašas</string>

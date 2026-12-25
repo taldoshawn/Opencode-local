@@ -70,21 +70,7 @@ enum class ExperimentalFeature(
     serverAddressLinks("server-address-links", R.string.core_experiment_server_address_links_title, ExperimentalGroup.drawer, "link"),
 
     // Transcript
-    inAppBrowser("in-app-browser", R.string.core_experiment_in_app_browser_title, ExperimentalGroup.transcript, "safari"),
-
-    // Removed; kept only until the modules that still read them port the removal.
-
-    /** Never on. */
-    @Deprecated("Removed on iOS (cd6be7c6)")
-    sinceYouLeft("since-you-left", R.string.core_experiment_since_you_left_title, ExperimentalGroup.transcript, "clock.arrow.circlepath", isRetired = true),
-
-    /** Never on; its switch is cleared at launch. */
-    @Deprecated("Removed on iOS (c75d4a1e)")
-    sessionSwitcher("session-switcher", R.string.core_experiment_session_switcher_title, ExperimentalGroup.drawer, "square.stack", isRetired = true),
-
-    /** Never on; its switch is cleared at launch. */
-    @Deprecated("Removed on iOS (c75d4a1e)")
-    serverTitleSwitch("server-title-switch", R.string.core_experiment_server_title_switch_title, ExperimentalGroup.drawer, "server.rack", isRetired = true),
+    inAppBrowser("in-app-browser", R.string.core_experiment_in_app_browser_title, ExperimentalGroup.transcript, "safari")
     ;
 
     val id: String get() = rawValue
@@ -118,6 +104,7 @@ enum class ExperimentalFeature(
          * they're cleared at launch.
          */
         val retiredKeys: List<String> = buildList {
+            add("experimental-since-you-left")
             add("experimental-session-switcher")
             add("experimental-server-title-switch")
             add("experimental-composer-autocomplete")

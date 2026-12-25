@@ -26,9 +26,6 @@
     <string name="core_experiment_sound_effects_title">Skaņas efekti</string>
     <string name="core_experiment_server_address_links_title">Atvērt saites pēc servera adreses</string>
     <string name="core_experiment_in_app_browser_title">Lietotnes pārlūkprogramma</string>
-    <string name="core_experiment_since_you_left_title">Kopš pēdējā apmeklējuma</string>
-    <string name="core_experiment_session_switcher_title">Sesiju pārslēdzējs</string>
-    <string name="core_experiment_server_title_switch_title">Virsraksts kā pārslēgs</string>
     <string name="core_experiment_group_composer_title">Ziņas ievade</string>
     <string name="core_experiment_group_calls_title">Zvani</string>
     <string name="core_experiment_group_transcript_title">Sarunas pieraksts</string>
