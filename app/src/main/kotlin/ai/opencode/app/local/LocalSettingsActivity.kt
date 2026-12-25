@@ -183,13 +183,13 @@ class LocalSettingsActivity : ComponentActivity() {
         if (uri != null) operation {
             val client=LocalSessionFiles(dependency(LocalEngineClient).start())
             val ids=client.list().map { it.id }
-            check(ids.isNotEmpty()) { "Nenhuma conversa encontrada." }
+            check(ids.isNotEmpty()) { getString(R.string.local_ui_no_conversations_found) }
             withContext(Dispatchers.IO) {
                 contentResolver.openOutputStream(uri,"wt")?.use { out ->
                     SessionBundle.export(out,ids) { id -> client.export(id,cacheDir) }
-                } ?: error("Não foi possível gravar o backup.")
+                } ?: error(getString(R.string.local_ui_backup_write_failed))
             }
-            output="Conversas exportadas: ${ids.size}"
+            output=getString(R.string.local_ui_conversations_exported, ids.size)
         }
     }
     private val restoreBundle = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -207,9 +207,9 @@ class LocalSettingsActivity : ComponentActivity() {
                         try { api.importSession(engine,payload(file)); count++ }
                         catch(e:OpenCodeClientError) { if(e.statusCode==409) skipped++ else throw e }
                     }
-                } ?: error("Não foi possível abrir o backup.")
+                } ?: error(getString(R.string.local_ui_backup_read_failed))
             }
-            output="Importadas: $count · Já existentes: $skipped"
+            output=getString(R.string.local_ui_backup_import_summary, count, skipped)
             sessions=LocalSessionFiles(engine).list()
         }
     }
@@ -425,14 +425,14 @@ class LocalSettingsActivity : ComponentActivity() {
                             Action(R.string.local_settings_save, !busy && editing.relative != "runtime-effective.json") { operation {
                                 val text = draft
                                 if (editing.relative in setOf("home/.config/opencode/opencode.json", "home/.config/opencode/android-settings.json")) {
-                                    runCatching { JSONObject(text) }.getOrElse { throw IllegalArgumentException("JSON inválido. Corrija a sintaxe antes de salvar.") }
+                                    runCatching { JSONObject(text) }.getOrElse { throw IllegalArgumentException(getString(R.string.local_ui_json_invalid)) }
                                 }
-                                if (editing.relative == "home/.config/opencode/android-settings.json") require(text.toByteArray().size <= 65536) { "Configuração Android excede 64 KiB" }
+                                if (editing.relative == "home/.config/opencode/android-settings.json") require(text.toByteArray().size <= 65536) { getString(R.string.local_ui_android_config_too_large) }
                                 if (editing.relative.startsWith("home/.config/opencode/project-briefs/")) {
                                     require(text.toByteArray().size <= 8192) { getString(R.string.oc_brief_size) }
                                 }
                                 if (editing.relative.matches(Regex("projects/[a-zA-Z0-9_-]{1,64}/AGENTS[.]md"))) {
-                                    require(text.toByteArray().size<=16384) { "Instruções de projeto excedem 16 KiB." }
+                                    require(text.toByteArray().size<=16384) { getString(R.string.local_ui_project_instructions_too_large) }
                                 }
                                 withContext(Dispatchers.IO) { device.files.save(editing, text) }
                                 closeEditor(); loadFolder(location); output = getString(R.string.local_settings_saved)
@@ -449,11 +449,11 @@ class LocalSettingsActivity : ComponentActivity() {
                         LazyColumn(Modifier.weight(1f), state = listState, contentPadding = PaddingValues(bottom = 24.dp)) {
                             if (page == -1) {
                                 item(key = "first-steps") {
-                                    SettingsSection(header = "Primeiros passos") {
-                                        Text("Escolha o serviço de IA e depois o modelo. Para começar, basta abrir um projeto e escrever no chat.",style=SettingsText.summary,modifier=Modifier.padding(16.dp))
-                                        SettingsButtonRow(title="1. Configurar provedor de IA",onClick={ page=8 })
-                                        SettingsButtonRow(title="2. Escolher modelo e agente",onClick={ page=7 })
-                                        SettingsButtonRow(title="Shizuku e root · opcional",onClick={ page=3 })
+                                    SettingsSection(header = getString(R.string.local_ui_first_steps)) {
+                                        Text(getString(R.string.local_ui_first_steps_text),style=SettingsText.summary,modifier=Modifier.padding(16.dp))
+                                        SettingsButtonRow(title=getString(R.string.local_ui_setup_ai_provider),onClick={ page=8 })
+                                        SettingsButtonRow(title=getString(R.string.local_ui_step2_model_agent),onClick={ page=7 })
+                                        SettingsButtonRow(title=getString(R.string.local_ui_shizuku_root_optional),onClick={ page=3 })
                                         SettingsButtonRow(title=getString(R.string.chat_style_title),onClick={ page=14 })
                                     }
                                 }
@@ -600,15 +600,15 @@ class LocalSettingsActivity : ComponentActivity() {
                                             Column {
                                                 Action(R.string.local_settings_new_file) { operation {
                                                     val path = validName(name)
-                                                    require(!device.files.resolve(path).exists()) { "O arquivo já existe" }
+                                                    require(!device.files.resolve(path).exists()) { getString(R.string.local_ui_file_exists) }
                                                     showEditor(path)
                                                 } }
                                                 Action(R.string.local_settings_new_folder) { operation { withContext(Dispatchers.IO) { device.files.createFolder(location, name) }; name = ""; loadFolder(location) } }
                                             }
                                             Action(R.string.vision_title) { startActivity(Intent(this@LocalSettingsActivity, ScreenVisionActivity::class.java)) }
-                                            Text("Guarde até 50 conversas recentes em um ZIP sem criptografia. O filtro pode deixar dados pessoais. Arquivos dos projetos e credenciais de acesso não fazem parte do backup.",style=SettingsText.summary,modifier=Modifier.padding(16.dp))
-                                            SettingsButtonRow(title="Exportar conversas recentes",enabled=!busy,onClick={ saveBundle.launch("OpenCode-conversas.zip") })
-                                            SettingsButtonRow(title="Importar ZIP para $project",enabled=!busy,onClick={ restoreBundle.launch(arrayOf("application/zip","application/x-zip-compressed")) })
+                                            Text(getString(R.string.local_ui_backup_note),style=SettingsText.summary,modifier=Modifier.padding(16.dp))
+                                            SettingsButtonRow(title=getString(R.string.local_ui_export_recent),enabled=!busy,onClick={ saveBundle.launch("OpenCode-conversas.zip") })
+                                            SettingsButtonRow(title=getString(R.string.local_ui_import_zip_to, project),enabled=!busy,onClick={ restoreBundle.launch(arrayOf("application/zip","application/x-zip-compressed")) })
                                             Note(R.string.local_settings_export_note)
                                             Action(R.string.local_settings_sessions) { operation { sessions = LocalSessionFiles(dependency(LocalEngineClient).start()).list() } }
                                             Action(R.string.local_settings_import_json) {
@@ -627,7 +627,7 @@ class LocalSettingsActivity : ComponentActivity() {
                                                 window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
                                             } }
                                             Note(R.string.local_settings_agents_note)
-                                            SettingsRow(title = "Idioma das respostas", symbol = "globe", value = responseLanguage, onClick = {
+                                            SettingsRow(title = getString(R.string.local_ui_response_language), symbol = "globe", value = responseLanguage, onClick = {
                                                 responseLanguage = device.languages[(device.languages.indexOf(responseLanguage)+1)%device.languages.size]
                                                 device.responseLanguage = responseLanguage
                                             })
@@ -643,7 +643,7 @@ class LocalSettingsActivity : ComponentActivity() {
                                             Action(R.string.local_settings_config) { openEditor(device.globalConfig()) }
                                             SettingsToggleRow(title = getString(R.string.local_settings_project_config), checked = projectConfig, enabled = !busy,
                                                 onCheckedChange = { if (it) confirmProjectConfig = true else { device.projectConfiguration = false; projectConfig = false } })
-                                            Action(R.string.local_agents_apply) { operation { output = if (dependency(LocalEngineClient).reload()) "Configuração recarregada" else "Motor parado" } }
+                                            Action(R.string.local_agents_apply) { operation { output = if (dependency(LocalEngineClient).reload()) getString(R.string.local_ui_config_reloaded) else getString(R.string.local_ui_engine_stopped) } }
                                         }
                                         3 -> {
                                             ShizukuPanel(bridge)
@@ -656,13 +656,13 @@ class LocalSettingsActivity : ComponentActivity() {
                                             Action(R.string.local_settings_request_root) { operation {
                                                 rootRefresh?.cancel()
                                                 rootVerified = bridge.refreshRoot(manual = true)
-                                                check(rootVerified) { "Não foi possível confirmar o root. Verifique a autorização no gerenciador e tente novamente." }
+                                                check(rootVerified) { getString(R.string.local_ui_root_confirm_failed) }
 
                                                 rootChat = bridge.allowRoot
-                                                output = "Verificado. Ative a opção de root no chat se quiser permitir comandos."
+                                                output = getString(R.string.local_ui_root_verified_enable)
                                             } }
                                             SettingsToggleRow(title = getString(R.string.local_device_root_chat), checked = rootChat, enabled = rootVerified || rootChat, onCheckedChange = { rootChat = it; bridge.allowRoot = it })
-                                            Text("Root no chat também permite à IA executar comandos em um Alpine separado, com acesso real de administrador. Os pacotes e a pasta /work são exclusivos desse ambiente. Use apenas com projetos confiáveis.", style = SettingsText.summary, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+                                            Text(getString(R.string.local_ui_root_alpine_note), style = SettingsText.summary, modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
                                             Action(R.string.oc_test_root, !busy && rootChat) {
                                                 rootReceipt = ""
                                                 operation {
@@ -709,10 +709,10 @@ class LocalSettingsActivity : ComponentActivity() {
                                             Action(R.string.app_local_discover) { operation { discovery.start(); lifecycleScope.launch { delay(10000); discovery.stop() } } }
                                             OpenCodeTextField(pairPort, { pairPort = it }, label = getString(R.string.local_settings_pair_port), modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp))
                                             OpenCodeTextField(code, { code = it }, label = getString(R.string.app_local_pair_code), visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp))
-                                            Action(R.string.app_local_pair) { val pairingCode = code; code = ""; operation { connected = false; check(adb.pair(pairPort.toInt(), pairingCode)) { "Pareamento recusado; confira porta e código" } } }
+                                            Action(R.string.app_local_pair) { val pairingCode = code; code = ""; operation { connected = false; check(adb.pair(pairPort.toInt(), pairingCode)) { getString(R.string.local_ui_pairing_refused) } } }
                                             OpenCodeTextField(connectPort, { connectPort = it }, label = getString(R.string.local_settings_connect_port), modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp))
                                             Column {
-                                                Action(R.string.app_local_connect) { operation { check(adb.connect(connectPort.toInt())) { "Conexão ADB recusada" }; connected = true; retainAdb(); output = adb.identity() } }
+                                                Action(R.string.app_local_connect) { operation { check(adb.connect(connectPort.toInt())) { getString(R.string.local_ui_adb_connection_refused) }; connected = true; retainAdb(); output = adb.identity() } }
                                                 Action(R.string.app_local_disconnect) { stopService(Intent(this@LocalSettingsActivity, LocalDeviceService::class.java)); adb.disconnect(); connected = false }
                                             }
                                             OpenCodeTextField(command, { command = it }, label = getString(R.string.app_local_command), modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp))
@@ -724,7 +724,7 @@ class LocalSettingsActivity : ComponentActivity() {
                                                 operation {
                                                     adbProof = -1
                                                     adbProof = adb.verifyRoot()
-                                                    // A verificação não concede acesso ao chat.
+                                                    // Verification alone does not grant chat access.
                                                     adbRootChat = bridge.allowAdbRoot
                                                     output = "ADB · UID 0"
                                                 }
@@ -776,7 +776,7 @@ class LocalSettingsActivity : ComponentActivity() {
                                             Note(R.string.app_local_proxy_note)
                                             OpenCodeTextField(proxy, { proxy = it }, label = getString(R.string.app_local_proxy), visualTransformation = PasswordVisualTransformation(), modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp))
                                             Action(R.string.app_local_proxy_apply) { val submitted = proxy; operation {
-                                                withContext(Dispatchers.IO) { runCatching { LocalNetworkSettings.setProxy(submitted) }.getOrElse { throw IllegalArgumentException("Proxy inválido. Use uma URL HTTP(S) com porta explícita.") } }
+                                                withContext(Dispatchers.IO) { runCatching { LocalNetworkSettings.setProxy(submitted) }.getOrElse { throw IllegalArgumentException(getString(R.string.local_ui_proxy_invalid)) } }
                                                 proxy = ""; restart()
                                             } }
                                             Note(R.string.local_settings_restart_note)
@@ -944,7 +944,7 @@ class LocalSettingsActivity : ComponentActivity() {
                 text = { SelectionContainer { Text(getString(R.string.local_adb_key_note, request.port, request.fingerprint.chunked(2).joinToString(":"))) } },
                 confirmButton = { TextButton(onClick = {
                     trustRequest = null
-                    operation { check(adb.approveAndConnect(request)) { "Conexão ADB recusada" }; connected = true; retainAdb(); output = adb.identity() }
+                    operation { check(adb.approveAndConnect(request)) { getString(R.string.local_ui_adb_connection_refused) }; connected = true; retainAdb(); output = adb.identity() }
                 }) { Text(getString(R.string.local_adb_trust)) } },
                 dismissButton = { TextButton(onClick = { trustRequest = null; adb.disconnect() }) { Text(getString(R.string.local_settings_cancel)) } })
         }

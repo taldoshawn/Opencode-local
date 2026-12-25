@@ -1,6 +1,9 @@
 package ai.opencode.app.local
 
+import ai.opencode.app.R
+import ai.opencode.core.strings.localized
 import ai.opencode.core.ui.OpenCodeTextField
+import androidx.compose.ui.res.stringResource
 import ai.opencode.feature.session.SecretFilter
 import ai.opencode.feature.settings.*
 import android.content.Intent
@@ -22,7 +25,7 @@ internal fun LogPanel() {
     var live by remember { mutableStateOf(false) }
     var refresh by remember { mutableIntStateOf(0) }
     var lines by remember { mutableStateOf("") }
-    SettingsButtonRow(title=if(open) "Fechar Logcat" else "Logcat · diagnóstico do app",onClick={ open=!open; live=false; lines="" })
+    SettingsButtonRow(title=if(open) stringResource(R.string.local_ui_close_logcat) else stringResource(R.string.local_ui_logcat_diagnostics),onClick={ open=!open; live=false; lines="" })
     if(!open) return
     LaunchedEffect(refresh,crashes,live) {
         do {
@@ -31,25 +34,26 @@ internal fun LogPanel() {
                 val report=withTimeout(5000) {
                     ManualShell.execute(listOf("/system/bin/logcat","-d","-b",buffer,"--uid=${android.os.Process.myUid()}","-t","160","-v","threadtime"))
                 }
-                if(report.exit!=0) "Logcat indisponível neste aparelho."
+                if(report.exit!=0) localized(R.string.local_ui_logcat_unavailable)
                 else SecretFilter.clean(report.text.takeLast(24000)).lines().filterNot { it.startsWith("---------") }.joinToString("\n")
-            } catch (_: TimeoutCancellationException) { "O Logcat demorou demais." }
+            } catch (_: TimeoutCancellationException) { localized(R.string.local_ui_logcat_timeout) }
               catch (e: CancellationException) { throw e }
-              catch (_: Exception) { "Não foi possível ler os registros do app." }
+              catch (_: Exception) { localized(R.string.local_ui_log_read_failed) }
             if(live) delay(3000)
         } while(live)
     }
-    SettingsToggleRow(title="Somente falhas",checked=crashes,onCheckedChange={crashes=it;lines=""})
-    SettingsToggleRow(title="Atualizar a cada 3 segundos",checked=live,onCheckedChange={live=it})
-    if(!live) SettingsButtonRow(title="Atualizar",onClick={refresh++})
-    OpenCodeTextField(query,{query=it.take(120)},label="Buscar nos registros",modifier=Modifier.fillMaxWidth().padding(16.dp))
+    SettingsToggleRow(title=stringResource(R.string.local_ui_crashes_only),checked=crashes,onCheckedChange={crashes=it;lines=""})
+    SettingsToggleRow(title=stringResource(R.string.local_ui_refresh_3s),checked=live,onCheckedChange={live=it})
+    if(!live) SettingsButtonRow(title=stringResource(R.string.local_ui_refresh),onClick={refresh++})
+    OpenCodeTextField(query,{query=it.take(120)},label=stringResource(R.string.local_ui_search_logs),modifier=Modifier.fillMaxWidth().padding(16.dp))
     val selected=remember(lines,query) { lines.lineSequence().filter { it.contains(query,true) }.joinToString("\n") }
-    SelectionContainer { Text(selected.ifBlank { "Nenhum registro encontrado." },style=MaterialTheme.typography.bodySmall,modifier=Modifier.padding(16.dp)) }
+    SelectionContainer { Text(selected.ifBlank { stringResource(R.string.local_ui_no_logs_found) },style=MaterialTheme.typography.bodySmall,modifier=Modifier.padding(16.dp)) }
     if(selected.isNotBlank()) {
-        Text("Revise antes de enviar. O filtro automático pode deixar dados pessoais nos registros.",style=SettingsText.summary,modifier=Modifier.padding(16.dp))
-        SettingsButtonRow(title="Compartilhar texto visível",onClick={
+        Text(stringResource(R.string.local_ui_log_share_warning),style=SettingsText.summary,modifier=Modifier.padding(16.dp))
+        val shareDiagnosticTitle=stringResource(R.string.local_ui_share_diagnostic)
+        SettingsButtonRow(title=stringResource(R.string.local_ui_share_visible_text),onClick={
             val intent=Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,"OpenCode Local · Android ${android.os.Build.VERSION.RELEASE}\n$selected")
-            context.startActivity(Intent.createChooser(intent,"Compartilhar diagnóstico"))
+            context.startActivity(Intent.createChooser(intent,shareDiagnosticTitle))
         })
     }
 }
