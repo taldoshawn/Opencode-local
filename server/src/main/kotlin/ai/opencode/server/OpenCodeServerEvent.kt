@@ -197,7 +197,7 @@ internal class PendingContent {
                         continue
                     }
                     last is OpenCodeLiveContentEvent.ReasoningDelta && next is OpenCodeLiveContentEvent.ReasoningDelta && last.ordinal == next.ordinal &&
-                        last.accumulatedText == null && next.accumulatedText == null -> {
+                        last.accumulatedText == null && next.accumulatedText == null && (last.delta == null) == (next.delta == null) -> {
                         if (last.delta != null && next.delta != null) extend(last.delta, next.delta)
                         continue
                     }

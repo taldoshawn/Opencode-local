@@ -331,6 +331,24 @@ class OpenCodeEventDecodingTests {
     }
 
     @Test
+    fun reasoningDeltasDoNotDropTextAcrossHiddenMarkers() {
+        val pending = PendingContent()
+        pending.append(listOf(
+            ReasoningDelta("m", 0),
+            ReasoningDelta("m", 0, "vis"),
+            ReasoningDelta("m", 0, "ible"),
+            ReasoningDelta("m", 0),
+            ReasoningDelta("m", 0, "again"),
+        ))
+        assertEquals(listOf(
+            ReasoningDelta("m", 0),
+            ReasoningDelta("m", 0, "visible"),
+            ReasoningDelta("m", 0),
+            ReasoningDelta("m", 0, "again"),
+        ), pending.drain())
+    }
+
+    @Test
     fun largeBurstPreservesSnapshotsAndMessageBoundaries() {
         val pending = PendingContent()
         repeat(4096) { pending.append(listOf(TextDelta("m", 0, "abcdefgh"))) }
