@@ -28,7 +28,9 @@ case "${1:-}" in
     mkdir host
     ln -s ../engine110/oc-host host/libopencode.so
     gcc -shared -fPIC -O2 "$root/standalone/native/pty.c" -o host/libocpty.so -lutil
-    curl --retry 3 -fsSLo json.jar https://repo.maven.apache.org/maven2/org/json/json/20240303/json-20240303.jar
+    jar=org/json/json/20240303/json-20240303.jar
+    curl --retry 2 -fsSLo json.jar "https://maven-central.storage-download.googleapis.com/maven2/$jar" ||
+      curl --retry 3 -fsSLo json.jar "https://repo.maven.apache.org/maven2/$jar"
     echo '3cf6cd6892e32e2b4c1c39e0f52f5248a2f5b37646fdfbb79a66b46b618414ed  json.jar' | sha256sum -c -
     curl --retry 3 -fsSLo kotlin.zip https://github.com/JetBrains/kotlin/releases/download/v2.2.21/kotlin-compiler-2.2.21.zip
     echo 'a623871f1cd9c938946948b70ef9170879f0758043885bbd30c32f024e511714  kotlin.zip' | sha256sum -c -
