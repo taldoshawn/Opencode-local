@@ -1,7 +1,7 @@
 name: Testes do OpenCode Local
 on:
   push:
-    branches: [main]
+    branches: [main, codex/android-runtime-audit]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -26,3 +26,4 @@ jobs:
         with:
           bun-version: latest
       - run: bash standalone/scripts/test140.sh
+      - run: bash standalone/local-engine/stage-mobile.sh --host-test

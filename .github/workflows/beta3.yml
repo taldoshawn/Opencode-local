@@ -1,4 +1,4 @@
-name: OpenCode Local ARM64 · assinatura permanente
+name: OpenCode Local ARM · assinatura permanente
 on:
   workflow_dispatch:
     inputs:
@@ -12,7 +12,7 @@ on:
       - '**.md'
       - 'docs/**'
 env:
-  OC_VERSION_NAME: 2.0.0-beta.7
+  OC_VERSION_NAME: 2.0.0-beta.8
 permissions:
   contents: read
 jobs:
@@ -43,6 +43,7 @@ jobs:
           gh release download v1.3.0-pastas -p '*-source.zip'
           grep 'source.zip$' docs/releases/SHA256SUMS | sha256sum -c -
           python3 scripts/restore-runtime.py OpenCode-1.3.0-Pastas-source.zip
+          bash standalone/local-engine/stage-mobile.sh
           rm -f OpenCode-1.3.0-Pastas-source.zip
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-37.1' 'build-tools;36.0.0' </dev/null
       - name: Empacotar ferramentas offline verificadas
@@ -82,7 +83,7 @@ jobs:
             local report min_sdk
             report=$(aapt2 dump badging "$apk")
             grep -F "package: name='$pkg' versionCode='$OC_VERSION_CODE' versionName='$vname'" <<<"$report"
-            grep -Fx "native-code: 'arm64-v8a'" <<<"$report"
+            grep -Ex "native-code: ('arm64-v8a' 'armeabi-v7a'|'armeabi-v7a' 'arm64-v8a')" <<<"$report"
             grep -F "launchable-activity: name='ai.opencode.app.MainActivity'" <<<"$report"
             if grep -q '^application-debuggable' <<<"$report"; then echo "APK depurável"; exit 1; fi
             min_sdk=$(apkanalyzer manifest min-sdk "$apk")
@@ -92,7 +93,7 @@ jobs:
             done
             unzip -p "$apk" assets/standalone/toolbox.zip | sha256sum | grep -F "$(cat app/src/main/assets/standalone/toolbox.sha256)"
             unzip -p "$apk" assets/standalone/linux.zip | sha256sum | grep -F "$(cat app/src/main/assets/standalone/linux.sha256)"
-            python3 standalone/scripts/verify-apk-runtime.py "$apk"
+            python3 standalone/scripts/verify-apk-runtime.py --universal "$apk"
             echo "OK unsigned $pkg minSdk=$min_sdk $vname"
           }
           if [[ -f "$RUNNER_TEMP/OpenCode-Android10plus-ARM64-unsigned.apk" ]]; then
@@ -145,7 +146,7 @@ jobs:
           for pair in arm64:10plus Android10plus-ARM64:10compat; do
             src="$RUNNER_TEMP/input/OpenCode-${pair%%:*}-unsigned.apk"
             if [[ "$pair" == *:10compat && ! -f "$src" ]]; then continue; fi
-            out="$RUNNER_TEMP/dist/OpenCode-${OC_VERSION_NAME}-Android${pair#*:}-ARM64-Permanente.apk"
+            out="$RUNNER_TEMP/dist/OpenCode-${OC_VERSION_NAME}-Android${pair#*:}-ARM-Permanente.apk"
             "$tools/apksigner" sign --ks "$key" --ks-type PKCS12 --ks-key-alias opencode \
               --ks-pass env:OC_PASSWORD --v1-signing-enabled false --v2-signing-enabled true \
               --v4-signing-enabled false --out "$out" "$src"
@@ -163,16 +164,22 @@ jobs:
           sha256sum *.apk | tee SHA256SUMS.txt
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: OpenCode-${{ env.OC_VERSION_NAME }}-Android10plus-ARM64
-          path: ${{ runner.temp }}/dist/*-Android10plus-ARM64-Permanente.apk
+          name: OpenCode-${{ env.OC_VERSION_NAME }}-Android10plus-ARM
+          path: ${{ runner.temp }}/dist/*-Android10plus-ARM-Permanente.apk
           retention-days: 14
           if-no-files-found: error
           compression-level: 0
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: inputs.legacy
         with:
-          name: OpenCode-${{ env.OC_VERSION_NAME }}-Android10compat-ARM64
-          path: ${{ runner.temp }}/dist/*-Android10compat-ARM64-Permanente.apk
+          name: OpenCode-${{ env.OC_VERSION_NAME }}-Android10compat-ARM
+          path: ${{ runner.temp }}/dist/*-Android10compat-ARM-Permanente.apk
           retention-days: 14
           if-no-files-found: error
           compression-level: 0
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: SHA256SUMS
+          path: ${{ runner.temp }}/dist/SHA256SUMS.txt
+          retention-days: 14
+          if-no-files-found: error

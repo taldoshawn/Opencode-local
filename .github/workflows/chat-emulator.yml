@@ -1,7 +1,7 @@
 name: Chat Android emulator
 on:
   push:
-    branches: [codex/emulator-chat-29-31, codex/mobile-orquestrador]
+    branches: [codex/emulator-chat-29-31, codex/mobile-orquestrador, codex/android-runtime-audit]
 permissions:
   contents: read
   actions: read
@@ -26,13 +26,24 @@ jobs:
           cp standalone/tests/emulator/ChatProbe.kt app/src/debug/kotlin/
           sed -i '/<\/application>/i\        <activity android:name="ai.opencode.app.ChatProbe" android:exported="true" />' app/src/main/AndroidManifest.xml
           sed -i '/^[ ]*mavenCentral()/i\        maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }' settings.gradle.kts build-logic/settings.gradle.kts
-          bash gradlew --no-configuration-cache --max-workers=3 -Dorg.gradle.jvmargs=-Xmx6g -Pkotlin.daemon.jvmargs=-Xmx3g -Pandroid10Compat=true -PstandaloneTestAbi=x86_64 :app:assembleDebug
+          bash gradlew --no-configuration-cache --max-workers=3 -Dorg.gradle.jvmargs=-Xmx6g -Pkotlin.daemon.jvmargs=-Xmx3g -Pandroid10Compat=true -PstandaloneTestAbi=x86_64 :app:assembleDebug :app:assembleDebugAndroidTest
+          mkdir probe
+          cp app/build/outputs/apk/debug/*.apk probe/client.apk
+          cp app/build/outputs/apk/androidTest/debug/*.apk probe/test.apk
+          OC_HOST_OUTPUT="$PWD/probe/oc-host" bash standalone/local-engine/stage-mobile.sh --host-build
+          cp standalone/tests/emulator/remote.py probe/
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: probe
-          path: app/build/outputs/apk/debug/*.apk
+          path: probe/
           retention-days: 1
           if-no-files-found: error
+      - name: JVM regression tests
+        run: |
+          bash gradlew --no-configuration-cache --max-workers=3 -Dorg.gradle.jvmargs=-Xmx6g -Pkotlin.daemon.jvmargs=-Xmx3g -Pandroid10Compat=true -PstandaloneTestAbi=x86_64 \
+            :server:testDebugUnitTest --tests '*EventBatcherTests' --tests '*OpenCodeEventDecodingTests' \
+            :feature:session:testDebugUnitTest --tests '*ChatPersistenceTests' --tests '*LegacyOrbTest' \
+            :app:testDebugUnitTest --tests '*AppFeatureTests.remoteOnly*' --tests '*AppFeatureTests.renamedManaged*'
   emulator:
     needs: build
     strategy:
@@ -40,7 +51,7 @@ jobs:
       matrix:
         api: [29, 30, 31, 32, 33, 34, 35, 36, 37]
     runs-on: ubuntu-24.04
-    timeout-minutes: 13
+    timeout-minutes: 20
     env:
       API: ${{ matrix.api }}
       GH_TOKEN: ${{ github.token }}
@@ -86,7 +97,10 @@ jobs:
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
           trap 'timeout 10 adb logcat -d -s AndroidRuntime:E ChatProbe:I libc:F | tail -105' EXIT
           adb shell input keyevent 82
-          timeout 80 adb install -r -t *.apk
+          timeout 100 adb install -t client.apk
+          timeout 80 adb install -t test.apk
+          chmod +x oc-host
+          python3 remote.py ./oc-host
           adb logcat -c
           adb shell am start -W -n ai.opencode.standalone.recovery/ai.opencode.app.ChatProbe
           sleep 19
@@ -94,3 +108,25 @@ jobs:
           adb logcat -d -s ChatProbe:I | grep PASS
           adb shell uiautomator dump /sdcard/probe.xml
           adb shell cat /sdcard/probe.xml | grep -o 'Resposta local'
+          mkdir evidence
+          adb exec-out screencap -p > evidence/chat.png
+          pkg=ai.opencode.standalone.recovery
+          adb shell dumpsys meminfo "$pkg" > evidence/memory.txt
+          adb shell am send-trim-memory "$pkg" RUNNING_LOW
+          adb shell am force-stop "$pkg"
+          adb shell run-as "$pkg" touch files/update-marker
+          timeout 100 adb install -r -t client.apk
+          adb shell run-as "$pkg" test -f files/update-marker
+          adb shell am start -W -n "$pkg/ai.opencode.app.ChatProbe"
+          sleep 17
+          adb shell pidof "$pkg"
+          test "$(adb logcat -d -s ChatProbe:I | grep -c PASS)" -ge 2
+          adb logcat -d -s AndroidRuntime:E ChatProbe:I libc:F > evidence/logcat.txt
+          if grep -E 'FATAL EXCEPTION|Fatal signal' evidence/logcat.txt; then exit 1; fi
+          if adb logcat -b events -d | grep -E 'am_(anr|crash).*ai.opencode.standalone'; then exit 1; fi
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: evidence-api-${{ matrix.api }}
+          path: evidence/
+          retention-days: 14
