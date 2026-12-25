@@ -36,3 +36,19 @@ python3 "$PROJECT/standalone/tests/host-tools.py" --native-dir "$PWD/host" proje
 ```
 
 Defina `PROJECT` com o caminho absoluto da raiz do projeto. O teste usa um servidor de modelo simulado na interface de loopback.
+
+## Orquestrador no Android
+
+Os [agentes do OpenCode](https://opencode.ai/docs/agents/) incluem Build e Plan como principais e General e Explore como auxiliares. O motor oferece a ferramenta `subagent`, sessões filhas em segundo plano, notificações de resultado, políticas de permissão e seleção de modelos. O catálogo de [extensões](https://opencode.ai/docs/ecosystem/) lista perfis e fluxos adicionais como oh-my-opencode e @openspoon/subtask2. O app fornece seu próprio perfil Orquestrador e usa as sessões nativas sem instalar essas extensões.
+
+O modelo principal decide se delega. O perfil permite delegar apenas aos especialistas integrados disponíveis. Se já houver um perfil personalizado com o mesmo nome de um especialista, ele fica fora da lista de delegação do Orquestrador. Os auxiliares têm até seis passos e ferramentas de leitura. O principal dispõe de até 28 passos por execução e fica responsável por editar, executar testes e confrontar os resultados. Os limites de passos reduzem chamadas repetidas. Não representam uma cota monetária, nem garantem que um modelo conclua a tarefa.
+
+Em Agentes, especifique o modelo por especialista no formato `provedor/modelo` com variante opcional `#variante`. Um campo vazio herda a escolha da sessão. A configuração local fica em `home/.config/opencode/android-models.json`. Antes de especificar outro provedor, confirme que ele pode receber dados do projeto e que os custos são aceitáveis.
+
+### Compilação e validação
+
+No Linux x86-64, depois de restaurar as oito bibliotecas originais e antes de montar o APK, execute `bash standalone/local-engine/stage-mobile.sh`. O script verifica os executáveis Bun pelos hashes fixados, reconstrói o motor ARM64 e atualiza o manifesto do diretório de compilação. Use um checkout descartável para essa etapa. O manifesto original versionado identifica as bibliotecas do ZIP de restauração. A compilação do motor é necessária para aplicar as cotas de admissão.
+
+A ferramenta de delegação verifica o perfil de memória imediatamente antes de criar uma sessão. O limite de trabalhos ativos é zero em situação crítica, um em economia e dois nos demais perfis. A redução de cota impede novos trabalhos, preservando os filhos já ativos. As admissões são serializadas. As execuções dos filhos podem se sobrepor. O limite se aplica ao caminho da ferramenta `subagent`, sem interferir na criação manual de conversas.
+
+Execute `bash standalone/local-engine/stage-mobile.sh --host-test` para compilar o motor Linux e usar a configuração produzida pelas classes Kotlin do app. O teste usa respostas determinísticas em loopback. Verifica conflitos de nomes, cotas, dois modelos com leituras reais, entrega dos relatórios ao pai, cancelamento de um filho ativo e rejeição de um comando proibido pela política do pai. A interface Android, o consumo em aparelho físico e a estratégia de um provedor comercial exigem testes separados.
