@@ -1,0 +1,21 @@
+<resources>
+    <string name="local_browser_title">Navegador del agente</string>
+    <string name="local_browser_address">Dirección o búsqueda</string>
+    <string name="local_browser_go">Ir</string>
+    <string name="local_browser_back">Atrás</string>
+    <string name="local_browser_forward">Adelante</string>
+    <string name="local_browser_tabs">Pestañas (%1$d)</string>
+    <string name="local_browser_options">Opciones y permisos</string>
+    <string name="local_browser_agent_control">Devolver el control a la IA</string>
+    <string name="local_browser_manual_control">Tomar el control manual</string>
+    <string name="local_browser_scripts">Permitir JavaScript del agente en este sitio</string>
+    <string name="local_browser_history">Historial</string>
+    <string name="local_browser_clear_history">Borrar historial</string>
+    <string name="local_browser_clear_cookies">Borrar las cookies y sesiones del navegador</string>
+    <string name="local_browser_new_tab">Pestaña nueva</string>
+    <string name="local_browser_close_tab">Cerrar esta pestaña</string>
+    <string name="local_browser_permissions">Solicitud de permiso del sitio</string>
+    <string name="local_browser_allow_once">Permitir una vez</string>
+    <string name="local_browser_upload_title">Autorizar el acceso a archivos</string>
+    <string name="local_browser_upload_consent">¿Compartir %1$s (%2$d bytes) con la página %3$s? Puede enviar este archivo a sus servicios. SHA-256: %4$s</string>
+</resources>

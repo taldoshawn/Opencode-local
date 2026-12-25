@@ -186,4 +186,15 @@
         <item quantity="many">%1$s comentarios</item>
         <item quantity="other">%1$s comentarios</item>
     </plurals>
+    <string name="transcript_observation_started">Supervisión iniciada</string>
+    <string name="transcript_code_generic">Código</string>
+    <string name="transcript_enlarge">Pantalla completa</string>
+    <string name="transcript_restore">Salir de pantalla completa</string>
+    <string name="transcript_like">Respuesta útil</string>
+    <string name="transcript_dislike">Respuesta poco útil</string>
+    <plurals name="transcript_code_lines">
+        <item quantity="one">%1$d línea</item>
+        <item quantity="many">%1$d líneas</item>
+        <item quantity="other">%1$d líneas</item>
+    </plurals>
 </resources>

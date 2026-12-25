@@ -1,0 +1,34 @@
+<resources>
+    <string name="local_dev_dev">DevTools</string>
+    <string name="local_dev_console">Consola</string>
+    <string name="local_dev_dom">Elementos</string>
+    <string name="local_dev_network">Red</string>
+    <string name="local_dev_scripts">Extensiones</string>
+    <string name="local_dev_connect">Conectar</string>
+    <string name="local_dev_agent">IA</string>
+    <string name="local_dev_manual">Manual</string>
+    <string name="local_dev_run">Ejecutar</string>
+    <string name="local_dev_clear">Borrar</string>
+    <string name="local_dev_import">Importar .js / .zip</string>
+    <string name="local_dev_save">Guardar script</string>
+    <string name="local_dev_name">Nombre de la extensión</string>
+    <string name="local_dev_remove">Quitar</string>
+    <string name="local_dev_review">Revisar</string>
+    <string name="local_dev_share">Permitir IA en esta página</string>
+    <string name="local_dev_invalid">Usa JS UTF-8 de hasta 24.000 caracteres o un ZIP MV3 compatible para este sitio.</string>
+    <string name="local_dev_limit">Hasta 12 scripts por sitio. Introduce el nombre y el JavaScript.</string>
+    <string name="local_dev_hint">Revisa el JavaScript de confianza antes de ejecutarlo. Los scripts guardados son manuales y están limitados a este sitio. La importación sencilla de ZIP MV3 lee solo los content scripts, sin APIs de Chrome.</string>
+    <string name="local_dev_no_site">Abre una página HTTPS o localhost para inspeccionarla.</string>
+    <string name="local_dev_reload">Actualizar</string>
+    <string name="local_dev_inspect">Inspeccionar</string>
+    <string name="local_dev_selector">Selector CSS</string>
+    <string name="local_dev_remote">Inspeccionar por USB</string>
+    <string name="local_dev_usb">Un ordenador autorizado puede leer y cambiar esta WebView. Activa la depuración USB en Android, conecta un ordenador de confianza y abre chrome://inspect/#devices en Chrome. El acceso termina al salir del navegador.</string>
+    <string name="local_dev_resources">Últimos 60 recursos. Tiempos en ms. Algunos sitios ocultan los tamaños de transferencia.</string>
+    <string name="local_dev_ai_help">Permite JavaScript solo en sitios de confianza. Para que el agente use las herramientas, devuelve el control a la IA en la barra del navegador.</string>
+    <string name="local_dev_empty">Los mensajes de la página aparecerán aquí.</string>
+    <string name="local_dev_error">No se pudo ejecutar. Revisa la página y vuelve a intentarlo.</string>
+    <string name="local_dev_log">Mensajes de la página</string>
+    <string name="local_dev_start">Dirección o búsqueda</string>
+    <string name="local_dev_stop_usb">Detener la depuración USB</string>
+</resources>

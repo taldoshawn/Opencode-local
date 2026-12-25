@@ -344,4 +344,16 @@
     <string name="session_media_loading_earlier">Cargando…</string>
     <string name="session_media_earlier_failed">No se pudieron cargar los mensajes anteriores. Comprueba tu conexión y vuelve a intentarlo.</string>
     <string name="session_media_earlier_nothing_new">No hay nada nuevo en los mensajes recién cargados. Puede que los anteriores tengan más.</string>
+    <string name="session_context_no_report">Sin recuento de tokens</string>
+    <string name="session_context_reported_tokens">%1$s tokens notificados</string>
+    <string name="session_context_estimate_percent">≈%1$d%%</string>
+    <string name="session_context_usage_detail">%1$s en la última lectura. Ocupación estimada, %2$s.</string>
+    <string name="session_background_work_stop_observation_label">Dejar de supervisar</string>
+    <string name="session_background_work_stop_observation_failed">No se pudo dejar de supervisar</string>
+    <string name="session_screen_vision">Visión de pantalla</string>
+    <plurals name="session_background_work_task_count">
+        <item quantity="one">%1$d tarea</item>
+        <item quantity="many">%1$d tareas</item>
+        <item quantity="other">%1$d tareas</item>
+    </plurals>
 </resources>

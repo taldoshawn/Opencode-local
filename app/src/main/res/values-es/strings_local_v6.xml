@@ -1,0 +1,27 @@
+<resources>
+    <string name="local_agents_title">Agentes personalizados</string>
+    <string name="local_agents_note">Los agentes se recargan al guardar. Los cambios se aplican a las próximas solicitudes.</string>
+    <string name="local_agents_new">Crear agente</string>
+    <string name="local_agents_apply">Recargar configuración</string>
+    <string name="local_agents_duplicate">Duplicar</string>
+    <string name="local_agents_up">Subir</string>
+    <string name="local_agents_down">Bajar</string>
+    <string name="local_agents_delete">Eliminar agente</string>
+    <string name="local_agents_name">Nombre</string>
+    <string name="local_agents_description">Descripción</string>
+    <string name="local_agents_permissions">Permisos (reglas JSON: acción, recurso, efecto)</string>
+    <string name="local_agents_instructions">Instrucciones en Markdown</string>
+    <string name="local_agents_markdown">Editar el archivo Markdown completo</string>
+    <string name="local_reload">Recargar desde la fuente</string>
+    <string name="local_restore">Restaurar la versión guardada anterior</string>
+    <string name="local_effective_config">Ver la configuración real del motor</string>
+    <string name="local_config_files">Explorar los archivos existentes de configuración, MCP y skills</string>
+    <string name="local_file_missing">Este archivo aún no existe. Al guardar se crea.</string>
+    <string name="local_restore_confirm">¿Descartar este borrador y cargar la versión seleccionada?</string>
+    <string name="local_agents_mode">Modo del agente</string>
+    <string name="local_agents_mode_primary">Principal</string>
+    <string name="local_agents_mode_subagent">Subagente</string>
+    <string name="local_agents_mode_all">Principal y subagente</string>
+    <string name="local_engine_diagnostics">Diagnósticos del motor</string>
+    <string name="local_engine_diagnostics_empty">No se registraron diagnósticos del motor</string>
+</resources>

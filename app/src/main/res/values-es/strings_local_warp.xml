@@ -1,0 +1,21 @@
+<resources>
+    <string name="local_warp_title">WARP</string>
+    <string name="local_warp_description">El motor comprueba su ruta WARP cada minuto. Esto excluye WebView, otras aplicaciones y los programas que ignoran el proxy.</string>
+    <string name="local_warp_connect">Conectar WARP y reiniciar el motor</string>
+    <string name="local_warp_import">Importar perfil WARP existente (.conf)</string>
+    <string name="local_warp_imported">Perfil WARP importado al almacenamiento privado. Conecta WARP para activarlo.</string>
+    <string name="local_warp_rotate">Probar otra IP pública ahora</string>
+    <string name="local_warp_disable">Desactivar WARP y reiniciar el motor</string>
+    <string name="local_warp_off">WARP desconectado</string>
+    <string name="local_warp_registering">Creando el perfil WARP</string>
+    <string name="local_warp_connecting">Comprobando la ruta WARP</string>
+    <string name="local_warp_connected">WARP conectado — ruta verificada</string>
+    <string name="local_warp_rotating">Probando endpoints de reemplazo</string>
+    <string name="local_warp_failed">La recuperación falló o está pausada — revisa la conexión</string>
+    <string name="local_warp_priority">Cuando WARP está activado, su proxy local tiene prioridad sobre el proxy manual de abajo. Configúralo en la página de WARP.</string>
+    <string name="local_warp_terms_title">Configurar el perfil WARP</string>
+    <string name="local_warp_terms_note">Esto crea una cuenta de Cloudflare WARP usando el cliente no oficial wgcf, como hace instalar-termux. Al continuar aceptas los términos de la aplicación de Cloudflare. Las claves quedan en el almacenamiento privado de la app. También puedes importar tu perfil WireGuard de WARP existente. El registro no necesita ninguna clave de API del proveedor.</string>
+    <string name="local_warp_terms_link">Leer los términos de la aplicación de Cloudflare</string>
+    <string name="local_warp_terms_accept">Aceptar y conectar</string>
+    <string name="local_warp_recheck">Comprobar la ruta del motor ahora</string>
+</resources>

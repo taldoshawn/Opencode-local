@@ -1,0 +1,11 @@
+<resources>
+    <string name="composer_manage_local_agents">Crear y gestionar agentes locales</string>
+    <string name="picker_all">Todos</string>
+    <string name="picker_image">Visión</string>
+    <string name="picker_pdf">PDF</string>
+    <string name="picker_context">128k+</string>
+    <string name="picker_levels">Niveles de razonamiento</string>
+    <string name="picker_reset">Sin modelos coincidentes. Mostrar todos los filtros</string>
+    <string name="picker_media">Imagen</string>
+    <string name="picker_unavailable">No disponible</string>
+</resources>

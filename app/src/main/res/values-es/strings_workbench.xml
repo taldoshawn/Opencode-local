@@ -1,0 +1,6 @@
+<resources>
+    <string name="local_preview_external">Abrir en el navegador del dispositivo</string>
+    <string name="local_preview_close">Cerrar el navegador y liberar memoria</string>
+    <string name="local_preview_failure">No se pudo abrir la vista previa</string>
+    <string name="local_preview_resume">Volver al chat</string>
+</resources>

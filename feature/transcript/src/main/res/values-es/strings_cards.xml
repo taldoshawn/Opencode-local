@@ -1,0 +1,32 @@
+<resources>
+    <string name="card_open">Abrir tarjeta interactiva</string>
+    <string name="card_sync">Compartir los valores coincidentes con el grupo %1$s en este chat</string>
+    <string name="card_up">Subir</string>
+    <string name="card_grade">Comprobar respuestas</string>
+    <string name="card_reset">Restablecer</string>
+    <string name="card_full">El almacenamiento de tarjetas está lleno</string>
+    <string name="card_library">Tarjetas</string>
+    <string name="card_pin">Fijar</string>
+    <string name="card_unpin">Desfijar</string>
+    <string name="card_theme">Cambiar tema</string>
+    <string name="card_expand">Expandir / contraer</string>
+    <string name="card_insert">Insertar en el borrador</string>
+    <string name="card_json">Pegar el JSON de la tarjeta</string>
+    <string name="card_invalid">Definición no válida o versión no admitida</string>
+    <string name="card_all">Todas las tarjetas</string>
+    <string name="card_discard">Descartar la vista previa</string>
+    <string name="card_length">Usa de %1$d a %2$d caracteres.</string>
+    <string name="card_down">Bajar</string>
+    <string name="card_priority">Prioridad</string>
+    <string name="card_move">Arrastra para reordenar</string>
+    <string name="card_group">Grupo</string>
+    <string name="card_blue">Azul</string>
+    <string name="card_green">Verde</string>
+    <string name="card_purple">Morado</string>
+    <string name="card_enabled">Activado</string>
+    <string name="msg_pin">Fijar mensaje</string>
+    <string name="msg_unpin">Desfijar mensaje</string>
+    <string name="msg_fav">Añadir a favoritos del proyecto</string>
+    <string name="msg_unfav">Quitar de favoritos</string>
+    <string name="msg_discuss">Comentar este pasaje</string>
+</resources>

@@ -1,0 +1,17 @@
+<resources>
+    <string name="local_device_channel">Conexión ADB de OpenCode</string>
+    <string name="local_device_notification">La conexión sigue activa fuera de Configuración. Toca para gestionarla.</string>
+    <string name="local_device_adb_chat">Permitir herramientas ADB en el chat</string>
+    <string name="local_device_root_chat">Permitir herramientas root en el chat</string>
+    <string name="local_device_persistence">La conexión sigue activa al volver al chat. El servicio se reconecta al mismo dispositivo usando su identidad aprobada. La pérdida de red, el emparejamiento revocado o que Android detenga la app pueden interrumpirla. Usa Desconectar para detenerla.</string>
+    <string name="local_config_models">Modelos y configuración del motor</string>
+    <string name="local_config_note">Elige los valores predeterminados del motor. Las sesiones con un modelo ya seleccionado lo conservan. AGENTS.md y la configuración avanzada siguen siendo editables.</string>
+    <string name="local_config_default_model">Modelo predeterminado (proveedor/modelo)</string>
+    <string name="local_config_default_agent">Agente predeterminado (por ejemplo, build)</string>
+    <string name="local_config_apply">Guardar y aplicar al motor</string>
+    <string name="local_config_catalog">Cargar el catálogo completo de modelos</string>
+    <string name="local_config_advanced">Configuración avanzada de Android (JSON)</string>
+    <string name="local_config_catalog_note">Incluye los modelos alfa, beta, obsoletos y desactivados que devuelve el motor. Toca para rellenar el predeterminado y luego guarda. Los proveedores pueden rechazar modelos no disponibles. android-settings.json sobrescribe los ajustes globales sin cambiar los archivos originales.</string>
+    <string name="local_device_close_terminal">Cerrar terminal</string>
+    <string name="local_device_battery">Gestionar el uso de batería de Android</string>
+</resources>

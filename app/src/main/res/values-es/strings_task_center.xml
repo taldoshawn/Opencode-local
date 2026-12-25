@@ -1,0 +1,8 @@
+<resources>
+    <string name="task_center">Tareas</string>
+    <string name="task_resume">Reanudar el trabajo remoto sin volver a subirlo</string>
+    <string name="task_method">¿Cómo se debe descompilar este APK?</string>
+    <string name="task_local">Local · JADX no está instalado</string>
+    <string name="task_cloud">Nube · envía este archivo tras la confirmación</string>
+    <string name="task_returned">La herramienta devolvió</string>
+</resources>

@@ -1,0 +1,36 @@
+<resources>
+    <string name="app_local_engine_failed">El motor local no pudo iniciarse. Abre las herramientas locales para reintentarlo.</string>
+    <string name="app_local_engine_notification">El motor de codificación local está en ejecución</string>
+    <string name="app_local_engine_channel">Motor local</string>
+    <string name="app_local_engine_stop">Detener motor</string>
+    <string name="app_local_idle">Listo</string>
+    <string name="app_local_working">Trabajando…</string>
+    <string name="app_local_done">Completado</string>
+    <string name="app_local_action_failed">La acción falló. Revisa el motor, el puerto, el emparejamiento y la conexión.</string>
+    <string name="app_local_back">Atrás</string>
+    <string name="app_local_terminal">Terminal</string>
+    <string name="app_local_network">Red</string>
+    <string name="app_local_adb">ADB Wi-Fi</string>
+    <string name="app_local_terminal_note">Terminal de comandos en el espacio de trabajo del motor. Cerrar esta pantalla termina este PTY. Este visor de texto no admite aplicaciones de terminal a pantalla completa.</string>
+    <string name="app_local_open_terminal">Abrir PTY</string>
+    <string name="app_local_command">Comando</string>
+    <string name="app_local_execute">Ejecutar localmente</string>
+    <string name="app_local_columns">Columnas</string>
+    <string name="app_local_rows">Filas</string>
+    <string name="app_local_resize">Cambiar tamaño</string>
+    <string name="app_local_proxy_note">En blanco se selecciona acceso directo. Usa un proxy HTTP(S) autorizado con un puerto explícito, o una VPN WARP configurada en Android. Al aplicar se interrumpirán las tareas en ejecución y se reiniciará el motor.</string>
+    <string name="app_local_proxy">URL del proxy (guardada cifrada)</string>
+    <string name="app_local_proxy_apply">Guardar y reiniciar el motor</string>
+    <string name="app_local_memory">Medir la memoria de la interfaz y del motor</string>
+    <string name="app_local_adb_note">Activa la depuración inalámbrica en los ajustes de Android. Usa el puerto y el código de emparejamiento y luego el puerto de conexión. Solo este dispositivo mediante 127.0.0.1. La shell de ADB suele ser el uid 2000; no es root. Los comandos se ejecutan solo cuando pulsas Ejecutar vía ADB.</string>
+    <string name="app_local_port">Puerto</string>
+    <string name="app_local_pair_code">Código de emparejamiento</string>
+    <string name="app_local_pair">Emparejar</string>
+    <string name="app_local_connect">Conectar</string>
+    <string name="app_local_disconnect">Desconectar</string>
+    <string name="app_local_adb_execute">Ejecutar vía ADB (autorización explícita)</string>
+    <string name="app_local_tools">Herramientas locales</string>
+    <string name="app_local_import">Importar una copia de un proyecto (SAF)</string>
+    <string name="app_local_discover">Descubrir puertos ADB locales (10 segundos)</string>
+    <string name="app_local_app_name">OpenCode Local</string>
+</resources>

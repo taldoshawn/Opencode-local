@@ -1,0 +1,13 @@
+<resources>
+    <string name="auto_title">Automatizaciones</string>
+    <string name="auto_job">Informe de almacenamiento del proyecto</string>
+    <string name="auto_note">Comprueba el espacio disponible y el número de proyectos locales sin leer su contenido. Android puede retrasar las ejecuciones con batería baja o en modo Doze. Sin ejecuciones cuando el dispositivo está apagado.</string>
+    <string name="auto_off">Pausado o sin programar</string>
+    <string name="auto_next">Próxima estimación · %1$s</string>
+    <string name="auto_save">Guardar y programar</string>
+    <string name="auto_pause">Pausar</string>
+    <string name="auto_remove">Eliminar programación e historial</string>
+    <string name="auto_report">%1$s MiB libres · %2$s proyectos</string>
+    <string name="auto_start">Primera ejecución a las %1$s</string>
+    <string name="auto_soon">Lo antes posible</string>
+</resources>

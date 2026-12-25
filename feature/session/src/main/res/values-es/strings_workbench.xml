@@ -1,0 +1,14 @@
+<resources>
+    <string name="session_plus_title">Añadir al chat</string>
+    <string name="session_plus_tools">Herramientas</string>
+    <string name="session_plus_snippet">Fragmento de código</string>
+    <string name="session_plus_folder">Carpeta de trabajo</string>
+    <string name="session_plus_import">Importar una carpeta de este dispositivo</string>
+    <string name="session_plus_hint">Los chats nuevos tienen carpetas separadas. Para escribir directamente activa el acceso a archivos y elige una carpeta interna. Los archivos existentes quedan en su sitio.</string>
+    <string name="session_plus_projects">Proyectos</string>
+    <string name="session_plus_error">No se pudo abrir la carpeta. Revisa los permisos y el espacio disponible.</string>
+    <string name="session_plus_busy">Espera a que termine la tarea actual.</string>
+    <string name="session_plus_session">Sesión</string>
+    <string name="session_plus_shell">Shell</string>
+    <string name="session_plus_unavailable">Este servidor no pudo cambiar de carpeta. Inténtalo en un chat nuevo.</string>
+</resources>

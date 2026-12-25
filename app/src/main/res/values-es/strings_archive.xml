@@ -1,0 +1,34 @@
+<resources>
+    <string name="archive_title">Biblioteca de proyectos</string>
+    <string name="archive_error">Archivo no disponible, modificado o no válido. Una exportación cancelada puede dejar una copia parcial.</string>
+    <string name="archive_note">Las referencias apuntan a archivos de proyecto existentes. Selecciona un segundo APK para comparar.</string>
+    <string name="archive_path">Ruta dentro del proyecto</string>
+    <string name="archive_add">Añadir referencia</string>
+    <string name="archive_search">Buscar</string>
+    <string name="archive_restore">Confirmar la restauración completa del archivo</string>
+    <string name="archive_apk">Inspeccionar o comparar APK</string>
+    <string name="archive_open">Abrir texto</string>
+    <string name="archive_snapshot">Crear instantánea de texto</string>
+    <string name="archive_links">Importaciones y dependencias declaradas</string>
+    <string name="archive_export">Exportar una copia</string>
+    <string name="archive_remove">Quitar referencia</string>
+    <string name="archive_review">Revisar instantánea</string>
+    <string name="archive_delete">Eliminar instantánea</string>
+    <string name="archive_web">Búsqueda web</string>
+    <string name="archive_web_note">Busca términos públicos con DuckDuckGo en el navegador integrado y consulta artículos de Wikipedia. La clave de Brave es opcional.</string>
+    <string name="review_same">Sin cambios</string>
+    <string name="review_diff">Diferencias</string>
+    <string name="review_before">Antes</string>
+    <string name="review_after">Después</string>
+    <string name="review_include">Incluir este cambio</string>
+    <string name="review_apply">Aplicar seleccionados (%1$d)</string>
+    <string name="tree_browse">Explorar el proyecto</string>
+    <string name="tree_more">Página siguiente</string>
+    <string name="tree_prev">Página anterior</string>
+    <string name="tree_guess">Posible coincidencia</string>
+    <string name="tree_unknown">Sin resolver</string>
+    <string name="tree_empty">Sin archivos coincidentes</string>
+    <string name="research_terms">Brave Search API opcional. Guardar una clave autoriza enviar consultas de búsqueda públicas a Brave. Puede haber cargos. Quita la clave para desactivarlo.</string>
+    <string name="research_clear">Quitar la clave de Brave</string>
+    <string name="research_save">Activar Brave Search</string>
+</resources>

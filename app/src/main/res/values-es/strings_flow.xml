@@ -1,0 +1,12 @@
+<resources>
+    <string name="flow_title">Flujos de trabajo</string>
+    <string name="flow_review">Revisar pasos</string>
+    <string name="flow_run">Ejecutar una vez</string>
+    <string name="flow_save">Guardar para este proyecto</string>
+    <string name="flow_clear">Borrar flujo de trabajo</string>
+    <string name="flow_scope">Lee un archivo del proyecto. Los pasos se ejecutan en secuencia como el usuario de la app, sin red ni privilegios elevados. Cada paso vence a los dos minutos.</string>
+    <string name="flow_failure">Revisa la ruta, los espacios de comandos disponibles y el límite de tiempo.</string>
+    <string name="flow_cancel">Cancelado</string>
+    <string name="flow_gradle">Copia un comando para un proyecto compatible. Esto no instala ni ejecuta Gradle.</string>
+    <string name="flow_slot">Flujo de trabajo %1$d</string>
+</resources>

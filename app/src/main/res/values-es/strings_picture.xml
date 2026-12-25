@@ -1,0 +1,10 @@
+<resources>
+    <string name="picture_title">Imágenes</string>
+    <string name="picture_note">Generación y edición con tu clave de la API de OpenAI. Esta pantalla no guarda claves. Guarda en %1$s.</string>
+    <string name="picture_ref">Seleccionar PNG · hasta 16 MiB</string>
+    <string name="picture_clear">Quitar referencia · %1$d bytes</string>
+    <string name="picture_review">Revisar solicitud</string>
+    <string name="picture_confirm">¿Enviar el prompt y el PNG opcional (%2$d bytes) a api.openai.com? Tamaño %1$s. Puede haber cargos. Cuota y coste desconocidos. Cancelar no garantiza un reembolso.</string>
+    <string name="picture_send">Autorizar solicitud</string>
+    <string name="picture_error">La solicitud de imagen o la validación del PNG falló. Revisa la clave, el acceso al modelo y el archivo.</string>
+</resources>

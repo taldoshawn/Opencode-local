@@ -1,0 +1,19 @@
+<resources>
+    <string name="local_apklint_title">Transferencias Toolvito</string>
+    <string name="local_apklint_note">Solo APKs autorizados, hasta 500 MiB. Código fuente Java de jadx y ZIP de descarga. Los archivos se envían solo tras la aprobación. Sin alternativa local automática.</string>
+    <string name="local_apklint_preparing">Preparando la instantánea del archivo</string>
+    <string name="local_apklint_awaiting">Esperando tu autorización</string>
+    <string name="local_apklint_uploading">Subiendo a Toolvito</string>
+    <string name="local_apklint_processing">Toolvito está procesando</string>
+    <string name="local_apklint_downloading">Descargando el ZIP Java</string>
+    <string name="local_apklint_extracting">Extrayendo en el proyecto</string>
+    <string name="local_apklint_done">Completado</string>
+    <string name="local_apklint_denied">Subida denegada</string>
+    <string name="local_apklint_interrupted">Interrumpido; solicita una tarea nueva para reintentarlo</string>
+    <string name="local_task_interrupted">Interrumpido por el reinicio de la app</string>
+    <string name="local_apklint_failed">Falló; los archivos originales se conservaron</string>
+    <string name="local_apklint_consent">¿Enviar %1$s (%2$d bytes) a los servidores de Toolvito? SHA-256: %3$s. Confirma que este APK es tuyo o que puedes inspeccionarlo. Consulta https://toolvito.com/terms-of-use/</string>
+    <string name="local_apklint_allow">Autorizar esta subida</string>
+    <string name="local_apklint_deny">No enviar</string>
+    <string name="local_apklint_cancel">Cancelar esta tarea</string>
+</resources>

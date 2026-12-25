@@ -1,0 +1,7 @@
+<resources>
+    <string name="shape_redo">Rehacer</string>
+    <string name="shape_pen">Lápiz</string>
+    <string name="shape_arrow">Flecha</string>
+    <string name="shape_circle">Círculo</string>
+    <string name="shape_box">Marcar región</string>
+</resources>

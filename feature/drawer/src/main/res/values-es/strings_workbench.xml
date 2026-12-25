@@ -1,0 +1,10 @@
+<resources>
+    <string name="drawer_search_conversations">Buscar conversaciones</string>
+    <string name="drawer_create_conversation">Conversación nueva</string>
+    <string name="drawer_project_filter">Todos los proyectos</string>
+    <string name="drawer_activity_label">Trabajando…</string>
+    <string name="drawer_past_week">Últimos 7 días</string>
+    <string name="drawer_older_chats">Anteriores</string>
+    <string name="drawer_today_chats">Hoy</string>
+    <string name="drawer_yesterday_chats">Ayer</string>
+</resources>

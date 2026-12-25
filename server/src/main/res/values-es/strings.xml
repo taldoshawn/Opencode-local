@@ -217,4 +217,14 @@
     <string name="server_model_variant_max">Máximo</string>
     <string name="server_delivery_steering">Orientación</string>
     <string name="server_delivery_queued">En cola</string>
+    <string name="server_model_variant_minimal">Mínimo</string>
+    <string name="server_model_variant_low">Bajo</string>
+    <string name="server_model_variant_medium">Medio</string>
+    <string name="server_model_variant_high">Alto</string>
+    <string name="server_notice_observation_finished">Operación completada</string>
+    <string name="server_notice_observation_failed">La operación falló</string>
+    <string name="server_notice_observation_action_required">Acción requerida</string>
+    <string name="server_notice_observation_interrupted">Interrumpido</string>
+    <string name="server_notice_observation_waiting">Aún pendiente</string>
+    <string name="server_notice_observation_unverified">Resultado no verificado</string>
 </resources>

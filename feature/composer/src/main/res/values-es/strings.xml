@@ -214,4 +214,9 @@
     <string name="composer_model_list_full_description">Pantalla completa</string>
     <string name="composer_model_list_half_description">Media pantalla</string>
     <string name="composer_model_favorite_description">Añadir a favoritos</string>
+    <string name="composer_harness_effort_label">Esfuerzo de ejecución local</string>
+    <string name="composer_harness_effort_light">Local · Ligero</string>
+    <string name="composer_harness_effort_standard">Local · Estándar</string>
+    <string name="composer_harness_effort_thorough">Local · Exhaustivo</string>
+    <string name="picker_free">Gratuito</string>
 </resources>

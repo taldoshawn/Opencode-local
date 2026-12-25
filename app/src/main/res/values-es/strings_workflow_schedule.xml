@@ -1,0 +1,16 @@
+<resources>
+    <string name="workflow_schedule_1">Programar flujo guardado</string>
+    <string name="workflow_schedule_2">La ejecución usa la shell normal y los permisos de la aplicación. Android puede posponer el horario por batería o Doze. El motor y el navegador no se mantendrán activos. Cambiar los comandos suspende la autorización anterior. No se ejecuta con el dispositivo apagado. Forzar la detención de la aplicación puede impedir las rutinas hasta que se abra de nuevo.</string>
+    <string name="workflow_schedule_3">Completado</string>
+    <string name="workflow_schedule_4">Cancelado</string>
+    <string name="workflow_schedule_5">Comandos cambiados. Revisa y autoriza de nuevo.</string>
+    <string name="workflow_schedule_6">La ejecución falló</string>
+    <string name="workflow_schedule_7">Revisar y activar la programación</string>
+    <string name="workflow_schedule_8">Pausar la programación</string>
+    <string name="workflow_schedule_9">No se pudo cambiar la programación.</string>
+    <string name="workflow_schedule_10">¿Autorizar la ejecución periódica?</string>
+    <string name="workflow_schedule_11">Autorizar</string>
+    <string name="workflow_schedule_12">Cancelar</string>
+    <string name="workflow_run_project">¿Ejecutar en el proyecto %1$s?</string>
+    <string name="workflow_schedule_consent">\n\nCada %1$d horas, a partir del próximo intervalo. Los comandos pueden modificar archivos y acceder a la red incluso con la pantalla cerrada. Las herramientas deben estar instaladas en el dispositivo. Los fallos se registrarán, sin repetición automática inmediata.</string>
+</resources>

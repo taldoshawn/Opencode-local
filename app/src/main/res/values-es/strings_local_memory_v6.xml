@@ -1,0 +1,33 @@
+<resources>
+    <string name="local_low_memory">Modo de memoria baja</string>
+    <string name="oc_budget_title">Perfil activo</string>
+    <string name="oc_budget_economy">Economía</string>
+    <string name="oc_budget_balanced">Equilibrado</string>
+    <string name="oc_budget_wide">Amplio</string>
+    <string name="oc_budget_critical">Presión crítica</string>
+    <string name="oc_budget_details">Imágenes y análisis</string>
+    <string name="oc_budget_bounds">%1$d MiB · %2$d KiB</string>
+    <string name="local_low_memory_note">El perfil se adapta a la memoria disponible. Actívalo para mantener el modo economía incluso con margen disponible. El análisis pesado se pausa bajo presión crítica. Reinicia el motor para actualizar la precarga. La terminal mantiene JIT activado.</string>
+    <string name="local_memory_cleanup">Eliminar archivos temporales caducados</string>
+    <string name="local_memory_cleaned">Archivos temporales caducados eliminados; proyectos y conversaciones conservados.</string>
+    <string name="local_memory_monitor">Muestrear PSS cada 10 segundos mientras la app está visible</string>
+    <string name="local_memory_window">Conserva hasta 181 lecturas mientras está visible. El gráfico muestra las últimas 60. El pico y el P95 usan muestras con el motor y todos los procesos observados medidos. Android puede ocultar procesos. El naranja marca más de 300 MiB.</string>
+    <string name="local_memory_total">PSS visible · %1$d/%2$d</string>
+    <string name="local_memory_peak">Pico · %1$d muestras</string>
+    <string name="local_memory_details">Detalles del proceso</string>
+    <string name="local_memory_clear">Borrar mediciones</string>
+    <string name="oc_project_brief">Editar la memoria del proyecto</string>
+    <string name="oc_project_brief_note">Opcional. Las notas pueden compartirse con el modelo seleccionado en este proyecto. No incluyas secretos. Borra y guarda para eliminarlas.</string>
+    <string name="oc_brief_size">Las notas del proyecto están limitadas a 8 KiB.</string>
+    <string name="oc_run_url">URL de la ejecución de GitHub Actions</string>
+    <string name="oc_lookup">Buscar metadatos ZIP verificados</string>
+    <string name="oc_artifacts_found">%1$d archivos elegibles</string>
+    <string name="oc_artifact_note">Toca un archivo para descargarlo y verificar su SHA-256. Esto no verifica las firmas APK.</string>
+    <string name="oc_artifact_saved">ZIP guardado · SHA-256 %1$s</string>
+    <string name="oc_previous">Anterior</string>
+    <string name="oc_next">Siguiente</string>
+    <string name="oc_memory_p95">PSS visible · P95</string>
+    <string name="oc_memory_collecting">Se necesitan 20 muestras válidas</string>
+    <string name="oc_memory_export">Exportar mediciones como CSV</string>
+    <string name="oc_memory_saved">%1$d mediciones guardadas</string>
+</resources>

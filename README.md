@@ -45,7 +45,7 @@ As duas edições são da versão **1.4.0** (código interno 104), para sistemas
 
 **Atualização nesta versão** · A 1.4.0 usa uma chave de assinatura nova, gerada exclusivamente para esta versão. Por isso nenhum dos APKs 1.4.0 atualiza por cima dos APKs 1.3.0, incluindo o Android 13+. Exporte seus projetos, desinstale a versão antiga e instale a 1.4.0. A desinstalação apaga os dados privados do aplicativo antigo.
 
-[Todos os arquivos e versões](https://github.com/taldoshawn/Opencode-local/releases) · [Guia de compatibilidade](docs/ANDROID-10.md) · [English](README.en.md)
+[Todos os arquivos e versões](https://github.com/taldoshawn/Opencode-local/releases) · [Guia de compatibilidade](docs/ANDROID-10.md) · [English](README.en.md) · [Español](README.es.md)
 
 ## Instalação
 

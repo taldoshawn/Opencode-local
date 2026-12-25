@@ -1,0 +1,11 @@
+<resources>
+    <string name="reader_title">Leer en voz alta</string>
+    <string name="reader_loading">Cargando la voz</string>
+    <string name="reader_playing">Reproduciendo</string>
+    <string name="reader_paused">Pausado</string>
+    <string name="reader_unavailable">Instala una voz local en el idioma del sistema para escuchar</string>
+    <string name="reader_start">Reproducir</string>
+    <string name="reader_pause">Pausar</string>
+    <string name="reader_resume">Continuar</string>
+    <string name="reader_stop">Detener</string>
+</resources>

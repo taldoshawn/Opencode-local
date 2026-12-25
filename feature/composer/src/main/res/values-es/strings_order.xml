@@ -1,0 +1,5 @@
+<resources>
+    <string name="order_modes">Reordenar agentes</string>
+    <string name="order_up">Subir</string>
+    <string name="order_down">Bajar</string>
+</resources>

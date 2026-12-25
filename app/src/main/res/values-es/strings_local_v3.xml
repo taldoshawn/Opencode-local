@@ -1,0 +1,12 @@
+<resources>
+    <string name="local_memory_title">Memoria</string>
+    <string name="local_memory_measure">Medir procesos ahora</string>
+    <string name="local_memory_note">PSS reparte las páginas compartidas. RSS puede contar una página más de una vez. La CPU se muestra desde la segunda muestra como porcentaje de un núcleo. Los datos que faltan no están disponibles.</string>
+    <string name="local_warp_open">Abrir WARP</string>
+    <string name="local_warp_missing">WARP no está instalado. Instala primero la app oficial de Cloudflare.</string>
+    <string name="local_warp_note">WARP se gestiona en la app de Cloudflare. La reconexión automática no está disponible en esta compilación. Reconectar no garantiza otra IP pública ni renueva las cuotas de la cuenta o de la clave de API.</string>
+    <string name="local_adb_key_title">Confirmar la conexión ADB</string>
+    <string name="local_adb_key_changed">La clave del servidor ADB cambió</string>
+    <string name="local_adb_key_note">Los servicios de emparejamiento y conexión usan claves distintas. Aprueba solo después de emparejar este dispositivo y comprobar su puerto de conexión en los ajustes de Android. Un reinicio puede cambiar la clave. La conexión se reintentará con esta clave fijada.\n\n127.0.0.1:%1$d\nSHA-256 (SPKI):\n%2$s</string>
+    <string name="local_adb_trust">Confiar y conectar</string>
+</resources>

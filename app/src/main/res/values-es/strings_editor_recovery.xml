@@ -1,0 +1,7 @@
+<resources>
+    <string name="app_editor_keep">Conservar borradores</string>
+    <string name="app_editor_unavailable">La recuperación automática no está disponible. Guarda tus archivos antes de salir.</string>
+    <string name="app_editor_recovered">Borradores sin guardar recuperados. Tus archivos no cambiaron.</string>
+    <string name="app_editor_changed">El archivo cambió o no está disponible. Copia el borrador o revisa el archivo actual antes de guardar.</string>
+    <string name="app_editor_compare">Comparar con el archivo actual</string>
+</resources>
