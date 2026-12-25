@@ -172,10 +172,12 @@ class LocalAgentFiles(private val files: LocalFiles) {
             return destination
         } finally { temporary.delete() }
     }
-    private val modelID = Regex("""[\w.-]+/[\w.:/-]+(?:#[\w.-]+)?""")
+    internal val modelID = Regex("""[\w.-]+/[\w.:/-]+(?:#[\w.-]+)?""")
+
+    internal val modelsPath = "home/.config/opencode/android-models.json"
 
     private fun specialistModels(): JSONObject = runCatching {
-        val file = files.resolve("home/.config/opencode/android-models.json")
+        val file = files.resolve(modelsPath)
         if (file.isFile && file.length() in 1L..16384L) JSONObject(file.readText()) else JSONObject()
     }.getOrElse { JSONObject() }
 

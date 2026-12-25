@@ -32,6 +32,37 @@ class LocalAgentsActivity : ComponentActivity() {
     private var error by mutableStateOf("")
     private var busy by mutableStateOf(false)
     private var deleting by mutableStateOf<LocalAgentFiles.Agent?>(null)
+    private val roles = mapOf(
+        "android-investigator" to R.string.local_role_investigator,
+        "android-programmer" to R.string.local_role_programmer,
+        "android-tester" to R.string.local_role_tester,
+        "android-optimizer" to R.string.local_role_optimizer,
+        "android-review" to R.string.local_role_review,
+    )
+    private var modelFile by mutableStateOf<LocalFiles.TextFile?>(null)
+    private var models by mutableStateOf<Map<String, String>>(emptyMap())
+
+    private fun editModels() = operation {
+        val document = withContext(Dispatchers.IO) { device.files.read(files.modelsPath) }
+        val values = org.json.JSONObject(document.text.ifBlank { "{}" })
+        models = roles.keys.associateWith { values.optString(it) }
+        modelFile = document
+    }
+
+    private fun saveModels(document: LocalFiles.TextFile) = operation {
+        val values = org.json.JSONObject(document.text.ifBlank { "{}" })
+        for ((role, input) in models) {
+            val value = input.trim()
+            require(value.isEmpty() || value.matches(files.modelID)) { getString(R.string.local_role_help) }
+            if (value.isEmpty()) values.remove(role) else values.put(role, value)
+        }
+        val json = values.toString(2)
+        require(json.toByteArray().size <= 16384) { getString(R.string.local_role_help) }
+        withContext(Dispatchers.IO) { device.files.save(document, json) }
+        modelFile = null
+        dependency(LocalEngineClient).reload()
+    }
+
     private val templates=listOf(
         Triple("arquiteto","Arquitetura","Mapeie os módulos envolvidos, limites e dependências. Proponha etapas pequenas com critérios de aceitação e reversão. Não altere arquivos."),
         Triple("implementador","Implementação","Leia a implementação e os testes antes da menor mudança possível. Preserve as edições locais, confira o diff e verifique o resultado."),
@@ -50,13 +81,13 @@ class LocalAgentsActivity : ComponentActivity() {
         enableEdgeToEdge(); super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         if (intent.getBooleanExtra("create", false)) editing = LocalAgentFiles.Agent("", "", "", "", "[]", "")
-        operation { refresh() }
+        operation { }
         setContent { OpenCodeAppTheme { Content() } }
     }
     @OptIn(ExperimentalMaterial3Api::class)
     @Composable private fun Content() {
         val list = rememberLazyListState(); val scroll = rememberOpenCodeLargeTopBarScrollBehavior(list)
-        fun back() { if (editing != null) editing = null else finish() }
+        fun back() { if (modelFile != null) modelFile = null else if (editing != null) editing = null else finish() }
         BackHandler { back() }
         MaterialTheme(typography = SettingsText.typography) {
             Scaffold(containerColor = OpenCodeTheme.colors.groupedCanvas, modifier = Modifier.nestedScroll(scroll.nestedScrollConnection),
@@ -66,10 +97,22 @@ class LocalAgentsActivity : ComponentActivity() {
                         if (busy) item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
                         if (error.isNotEmpty()) item { Text(error, Modifier.padding(24.dp)) }
                         val agent = editing
-                        if (agent == null) {
+                        val document = modelFile
+                        if (document != null) {
+                            item { SettingsSection(description = getString(R.string.local_role_help)) {
+                                for ((role, label) in roles) {
+                                    Field(label, models[role].orEmpty()) { value ->
+                                        if (!busy) models = models + (role to value)
+                                    }
+                                }
+                                SettingsButtonRow(title = getString(R.string.local_settings_save), enabled = !busy,
+                                    onClick = { saveModels(document) })
+                            } }
+                        } else if (agent == null) {
                             item { SettingsSection(description = getString(R.string.local_agents_note)) {
                                 SettingsButtonRow(title = getString(R.string.local_agents_new), enabled = !busy, onClick = { editing = LocalAgentFiles.Agent("", "", "", "", "[]", "") })
-                                SettingsButtonRow(title = getString(R.string.local_reload), enabled = !busy, onClick = { operation { refresh() } })
+                                SettingsButtonRow(title = getString(R.string.local_reload), enabled = !busy, onClick = { operation { } })
+                                SettingsButtonRow(title = getString(R.string.local_role_models), enabled = !busy, onClick = ::editModels)
                                 SettingsButtonRow(title = getString(R.string.local_agents_apply), enabled = !busy, onClick = { operation { dependency(LocalEngineClient).reload(); startActivity(Intent(this@LocalAgentsActivity, ai.opencode.app.MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)); finish() } })
                             } }
                             item {

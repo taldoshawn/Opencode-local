@@ -1,0 +1,9 @@
+<resources>
+    <string name="local_role_investigator">Investigação</string>
+    <string name="local_role_programmer">Implementação</string>
+    <string name="local_role_tester">Testes</string>
+    <string name="local_role_optimizer">Desempenho</string>
+    <string name="local_role_review">Revisão</string>
+    <string name="local_role_models">Modelos do Orquestrador</string>
+    <string name="local_role_help">Use provedor/modelo ou provedor/modelo#variante. Deixe vazio para usar o modelo da sessão.</string>
+</resources>

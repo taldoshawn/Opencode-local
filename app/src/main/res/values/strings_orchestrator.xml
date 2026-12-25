@@ -1,0 +1,9 @@
+<resources>
+    <string name="local_role_investigator">Investigation</string>
+    <string name="local_role_programmer">Implementation</string>
+    <string name="local_role_tester">Tests</string>
+    <string name="local_role_optimizer">Performance</string>
+    <string name="local_role_review">Review</string>
+    <string name="local_role_models">Orchestrator models</string>
+    <string name="local_role_help">Enter provider/model or provider/model#variant. Leave blank to inherit the session model.</string>
+</resources>
