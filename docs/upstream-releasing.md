@@ -1,4 +1,9 @@
-# Releasing
+# Releasing (upstream reference)
+
+> Historical note: this file describes the upstream project's Play release process, kept for parity
+> reference between the two `releasing` files. For this repository's releases, see
+> [RELEASING.md](RELEASING.md).
+
 
 Releases ship `dev` to Google Play. `.github/workflows/android-release.yml` and `.github/release/android/` are
 the release boundary: changes there need Dax's review (`.github/CODEOWNERS` and a ruleset).

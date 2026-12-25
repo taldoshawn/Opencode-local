@@ -1,8 +1,8 @@
 <resources>
 <string name="local_agents_title">Custom agents</string>
-<string name="local_agents_note">Os agentes são recarregados ao salvar. As mudanças valem para as próximas solicitações.</string>
+<string name="local_agents_note">Agents reload on save. Changes apply to upcoming requests.</string>
 <string name="local_agents_new">Create agent</string>
-<string name="local_agents_apply">Recarregar configuração</string>
+<string name="local_agents_apply">Reload configuration</string>
 <string name="local_agents_duplicate">Duplicate</string>
 <string name="local_agents_up">Move up</string>
 <string name="local_agents_down">Move down</string>

@@ -4,6 +4,12 @@
 #   scripts/check.sh :feature:composer   # one module (+ what it depends on)
 set -euo pipefail
 cd "$(dirname "$0")/.."
+collisions="$(find . -type f -not -path './.git/*' -not -path './.gradle/*' -not -path '*/build/*' | sed 's|^\./||' | tr 'A-Z' 'a-z' | sort | uniq -d)"
+if [[ -n "$collisions" ]]; then
+  echo "Case-insensitive path collisions (breaks Windows/macOS checkouts):" >&2
+  echo "$collisions" >&2
+  exit 1
+fi
 python3 scripts/translations.py all
 # macOS defaults to Homebrew's JDK 17; elsewhere Gradle runs on the `java` on PATH and
 # provisions the JDK 17 toolchain itself.

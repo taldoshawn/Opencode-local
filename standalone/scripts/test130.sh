@@ -11,6 +11,12 @@ java -cp "$temp" CodexRuntimeTest "$temp" ${OC_CODEX_BIN:+"$OC_CODEX_BIN"}
 node --experimental-strip-types standalone/tests/ranked-search.mjs
 if [[ -n "${OC_CODEX_BIN:-}" ]]; then
   "${BUN:-bun}" test standalone/tests/{codex,strategy,context-budget,stream-recovery}.test.ts
+elif [[ "${REQUIRE_OC_CODEX_TESTS:-}" == "1" ]]; then
+  echo "OC_CODEX_BIN é obrigatório com REQUIRE_OC_CODEX_TESTS=1; os testes do Codex não foram executados." >&2
+  exit 1
 else
+  if [[ "${CI:-}" == "true" ]]; then
+    echo "::warning title=Codex tests skipped::OC_CODEX_BIN is not set; codex/strategy/context-budget/stream-recovery tests did not run."
+  fi
   echo "Para executar também os testes do Codex, defina OC_CODEX_BIN e BUN."
 fi

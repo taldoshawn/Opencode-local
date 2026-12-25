@@ -1,16 +1,16 @@
 <resources>
-    <string name="workflow_schedule_1">Agendar fluxo salvo</string>
-    <string name="workflow_schedule_2">A execução usa o shell normal e as permissões do aplicativo. O Android pode adiar o horário por bateria ou Doze. O motor e o navegador não serão mantidos ativos. Alterar comandos suspende a autorização anterior. Não executa com o aparelho desligado. Forçar a parada do aplicativo pode impedir rotinas até que ele seja aberto novamente.</string>
-    <string name="workflow_schedule_3">Concluído</string>
-    <string name="workflow_schedule_4">Cancelado</string>
-    <string name="workflow_schedule_5">Comandos alterados. Revise e autorize novamente.</string>
-    <string name="workflow_schedule_6">Falha na execução</string>
-    <string name="workflow_schedule_7">Revisar e ativar agendamento</string>
-    <string name="workflow_schedule_8">Pausar agendamento</string>
-    <string name="workflow_schedule_9">Não foi possível alterar o agendamento.</string>
-    <string name="workflow_schedule_10">Autorizar execução periódica?</string>
-    <string name="workflow_schedule_11">Autorizar</string>
-    <string name="workflow_schedule_12">Cancelar</string>
-    <string name="workflow_run_project">Executar no projeto %1$s?</string>
-    <string name="workflow_schedule_consent">\n\nA cada %1$d horas, a partir do próximo intervalo. Os comandos podem modificar arquivos e acessar a rede mesmo com a tela fechada. Ferramentas devem estar instaladas no aparelho. Falhas serão registradas, sem repetição imediata automática.</string>
+    <string name="workflow_schedule_1">Schedule saved flow</string>
+    <string name="workflow_schedule_2">Execution uses the normal shell and the app’s permissions. Android may postpone the schedule for battery or Doze. The engine and browser will not be kept active. Changing commands suspends the previous authorization. It does not run while the device is off. Force-stopping the app may prevent routines until it is opened again.</string>
+    <string name="workflow_schedule_3">Completed</string>
+    <string name="workflow_schedule_4">Cancelled</string>
+    <string name="workflow_schedule_5">Commands changed. Review and authorize again.</string>
+    <string name="workflow_schedule_6">Run failed</string>
+    <string name="workflow_schedule_7">Review and enable scheduling</string>
+    <string name="workflow_schedule_8">Pause scheduling</string>
+    <string name="workflow_schedule_9">Couldn’t change the schedule.</string>
+    <string name="workflow_schedule_10">Authorize periodic execution?</string>
+    <string name="workflow_schedule_11">Authorize</string>
+    <string name="workflow_schedule_12">Cancel</string>
+    <string name="workflow_run_project">Run in project %1$s?</string>
+    <string name="workflow_schedule_consent">\n\nEvery %1$d hours, starting at the next interval. Commands can modify files and access the network even with the screen off. Tools must be installed on the device. Failures are recorded, with no immediate automatic retry.</string>
 </resources>
