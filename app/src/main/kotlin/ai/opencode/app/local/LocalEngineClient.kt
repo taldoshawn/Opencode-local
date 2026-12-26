@@ -82,6 +82,7 @@ private class EngineOwner(private val context: Context) {
     private var failedProbes = 0
     private val diagnostics = EngineDiagnostics(context)
     private val warp by lazy { dependency(LocalWarpManager) }
+    @Volatile private var quotaWatcher: LocalQuotaWatcher? = null
     fun pid(): Long? = enginePid?.takeIf { child?.isAlive == true }
 
     // Reload locations through the existing authenticated loopback API. Never kill an active process.
@@ -174,6 +175,7 @@ private class EngineOwner(private val context: Context) {
     }
 
     private fun stopProcess() {
+        quotaWatcher?.stop(); quotaWatcher = null
         child?.let {
             // Release the old observer sockets before a replacement engine reattaches the same jobs.
             LocalTaskHistory.revoke("github_action_wait", "apklint_wait")
@@ -407,6 +409,16 @@ private class EngineOwner(private val context: Context) {
                 )
                 currentCoroutineContext().ensureActive()
                 check(generation == stopGeneration.get() && process.isAlive) { "Engine stopped" }
+                if (usingWarp) {
+                    val watcher = LocalQuotaWatcher(server, warp, readers)
+                    quotaWatcher = watcher
+                    watcher.start()
+                    if (generation != stopGeneration.get() || !process.isAlive) {
+                        watcher.stop()
+                        if (quotaWatcher === watcher) quotaWatcher = null
+                        check(generation == stopGeneration.get() && process.isAlive) { "Engine stopped" }
+                    }
+                }
                 server
             } catch (error: Throwable) {
                 clearEndpoint()
@@ -415,6 +427,7 @@ private class EngineOwner(private val context: Context) {
                 runCatching { process.inputStream.close() }
                 runCatching { process.errorStream.close() }
                 if (!process.isAlive) child = null
+                quotaWatcher?.stop(); quotaWatcher = null
                 if (usingWarp) runCatching { warp.stop() }
                 diagnostics.record("engine_start_failed", "type=${error.javaClass.simpleName}")
                 failedAt = android.os.SystemClock.elapsedRealtime()
