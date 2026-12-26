@@ -199,6 +199,10 @@ fun AppView(store: StoreOf<AppFeature.State, AppFeature.Action>) {
                 // so the onboarding fades off a Home that is already drawn.
                 val covered = if (showsResonance) Modifier.clearAndSetSemantics {} else Modifier
                 Box(covered) {
+                    if (!dependency(ai.opencode.app.local.LocalEngineClient).available) {
+                        MediaView { HomeView(home) }
+                        return@Box
+                    }
                     // The app's one media root: the fullscreen viewer covers the whole Home.
                     val localContext = androidx.compose.ui.platform.LocalContext.current
                     val runMonitor = androidx.compose.runtime.remember {

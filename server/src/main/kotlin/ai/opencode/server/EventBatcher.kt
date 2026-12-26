@@ -60,7 +60,7 @@ class EventBatcher(
     private val onOverflow: (EventStreamOverflow) -> Unit = { throw it },
 ) {
     private val lock = Any()
-    private val pending = LinkedHashMap<String, MutableList<OpenCodeLiveContentEvent>>()
+    private val pending = LinkedHashMap<String, PendingContent>()
     private var flushJob: Job? = null
     private var isTerminated = false
 
@@ -184,7 +184,7 @@ class EventBatcher(
                 emitLocked(event)
                 return
             }
-            pending.getOrPut(event.sessionID) { mutableListOf() }.appendCoalescingDeltas(event.events)
+            pending.getOrPut(event.sessionID) { PendingContent() }.append(event.events)
             if ((pending[event.sessionID]?.size ?: 0) >= BATCH_LIMIT) {
                 flush(event.sessionID)
                 return
@@ -203,7 +203,7 @@ class EventBatcher(
     }
 
     private fun flush(sessionID: String) {
-        val events = pending.remove(sessionID)
+        val events = pending.remove(sessionID)?.drain()
         if (events.isNullOrEmpty()) return
         if (pending.isEmpty()) {
             flushJob?.cancel()
@@ -221,7 +221,8 @@ class EventBatcher(
         if (pending.isEmpty()) return
         val batches = pending.toList()
         pending.clear()
-        for ((sessionID, events) in batches) {
+        for ((sessionID, burst) in batches) {
+            val events = burst.drain()
             if (events.isEmpty()) continue
             if (isTerminated) return
             emitBatch(sessionID, events)

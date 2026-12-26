@@ -178,28 +178,58 @@ sealed interface OpenCodeLiveContentEvent {
         }
 
     val projectsRows: Boolean get() = transcriptItemID != null
-
-    /** `this` followed by [next] as a single delta, when both stream into the same part. */
-    fun appendingDelta(next: OpenCodeLiveContentEvent): OpenCodeLiveContentEvent? = when {
-        this is TextDelta && next is TextDelta && accumulatedText == null && next.accumulatedText == null &&
-            messageID == next.messageID && ordinal == next.ordinal ->
-            TextDelta(messageID, ordinal, delta + next.delta)
-        this is ReasoningDelta && next is ReasoningDelta && accumulatedText == null && next.accumulatedText == null &&
-            messageID == next.messageID && ordinal == next.ordinal ->
-            ReasoningDelta(messageID, ordinal, delta?.plus(next.delta.orEmpty()))
-        this is ToolInputDelta && next is ToolInputDelta && messageID == next.messageID && toolID == next.toolID ->
-            ToolInputDelta(messageID, toolID, delta + next.delta)
-        else -> null
-    }
 }
 
-/**
- * Consecutive deltas for the same part merge into one event, so a burst of tokens re-parses
- * its row once. Only adjacent events merge; ordering relative to every other event is unchanged.
- */
-fun MutableList<OpenCodeLiveContentEvent>.appendCoalescingDeltas(events: List<OpenCodeLiveContentEvent>) {
-    for (event in events) {
-        val merged = lastOrNull()?.appendingDelta(event)
-        if (merged != null) this[lastIndex] = merged else add(event)
+/** One socket burst per session. Materialize each run only when the part changes or we flush. */
+internal class PendingContent {
+    private val events = mutableListOf<OpenCodeLiveContentEvent>()
+    private var tail: StringBuilder? = null
+    val size: Int get() = events.size
+
+    fun append(batch: List<OpenCodeLiveContentEvent>) {
+        for (next in batch) {
+            val last = events.lastOrNull()
+            if (last != null && last.messageID == next.messageID) {
+                when {
+                    last is OpenCodeLiveContentEvent.TextDelta && next is OpenCodeLiveContentEvent.TextDelta && last.ordinal == next.ordinal &&
+                        last.accumulatedText == null && next.accumulatedText == null -> {
+                        extend(last.delta, next.delta)
+                        continue
+                    }
+                    last is OpenCodeLiveContentEvent.ReasoningDelta && next is OpenCodeLiveContentEvent.ReasoningDelta && last.ordinal == next.ordinal &&
+                        last.accumulatedText == null && next.accumulatedText == null && (last.delta == null) == (next.delta == null) -> {
+                        if (last.delta != null && next.delta != null) extend(last.delta, next.delta)
+                        continue
+                    }
+                    last is OpenCodeLiveContentEvent.ToolInputDelta && next is OpenCodeLiveContentEvent.ToolInputDelta && last.toolID == next.toolID -> {
+                        extend(last.delta, next.delta)
+                        continue
+                    }
+                }
+            }
+            finishTail()
+            events.add(next)
+        }
+    }
+
+    private fun extend(first: String, next: String) {
+        val buffer = tail ?: StringBuilder(first).also { tail = it }
+        buffer.append(next)
+    }
+
+    private fun finishTail() {
+        val text = tail?.toString() ?: return
+        tail = null
+        events[events.lastIndex] = when (val last = events.last()) {
+            is OpenCodeLiveContentEvent.TextDelta -> last.copy(delta = text)
+            is OpenCodeLiveContentEvent.ReasoningDelta -> last.copy(delta = text)
+            is OpenCodeLiveContentEvent.ToolInputDelta -> last.copy(delta = text)
+            else -> error("Expected a content delta")
+        }
+    }
+
+    fun drain(): List<OpenCodeLiveContentEvent> {
+        finishTail()
+        return events
     }
 }

@@ -19,6 +19,23 @@ class ChatPersistenceTests {
     @get:Rule val isolation=TestIsolationRule()
     private fun reopen()=diskTestStore(RuntimeEnvironment.getApplication())
 
+    @Test fun wallpaperIntensityRemainsResponsiveUpToTheContrastLimit() {
+        for (cap in listOf(.08f, .32f, .36f, 1f)) {
+            val values = (0..100).map { wallpaperAlpha(it / 100f, cap) }
+            assertEquals(0f, values.first(), 0f)
+            assertEquals(cap, values.last(), .00001f)
+            assertTrue(values.zipWithNext().all { (a,b) -> b > a })
+        }
+    }
+
+    @Test fun wallpaperUsesTheMostFrequentColorGroup() {
+        val photo = android.graphics.Bitmap.createBitmap(3, 1, android.graphics.Bitmap.Config.ARGB_8888)
+        photo.setPixel(0, 0, 0xfff01000.toInt())
+        photo.setPixel(1, 0, 0xff0000ff.toInt())
+        photo.setPixel(2, 0, 0xffff0000.toInt())
+        assertEquals(0xfff01010.toInt(), dominantColor(photo))
+    }
+
     @Test fun freshStoreRestoresScopePinsAndLastSliderValue() {
         val store=reopen()
         val chat=ChatWorkspace.key("server","session")

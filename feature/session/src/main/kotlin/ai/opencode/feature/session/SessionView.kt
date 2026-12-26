@@ -300,8 +300,10 @@ fun SessionView(
         SessionPermissionPrompts(isCovered)
     }
 
+    val wallpaper = rememberChatWallpaper()
     SessionMediaHost {
     CompositionLocalProvider(
+        LocalChatGlass provides wallpaper?.glass(),
         LocalAgentActivityScope provides agentScope,
         LocalSessionComposerHost provides composerHost,
         // Covered (a pushed subagent, a browser page), every scope underneath stops drawing.
@@ -391,7 +393,7 @@ fun SessionView(
                 },
             ) {
             Box(Modifier.fillMaxSize().background(colors.canvas)) {
-                ChatWallpaper()
+                wallpaper?.let { WallpaperImage(it.bitmap, it.style, Modifier.fillMaxSize()) }
                 ComposedAfterComposer {
                     // Read while measuring, after the header has laid out: the first frame rests the
                     // transcript under the header's real height, not the default's.
@@ -530,6 +532,7 @@ internal val WindowInsets.Companion.bottomSafeArea: WindowInsets
 @Composable
 private fun SessionBottomScrollEdge(surfaceTopInWindow: () -> Float, modifier: Modifier) {
     val canvas = OpenCodeTheme.colors.canvas
+    val strength = if (LocalChatGlass.current != null) .62f else 1f
     var originInWindow by remember { mutableFloatStateOf(0f) }
     Spacer(
         modifier
@@ -545,8 +548,8 @@ private fun SessionBottomScrollEdge(surfaceTopInWindow: () -> Float, modifier: M
                 // beside it is mostly covered within the first few dp.
                 val stops = arrayOf(
                     0f to canvas.copy(alpha = 0f),
-                    0.3f to canvas.copy(alpha = 0.85f),
-                    1f to canvas,
+                    0.3f to canvas.copy(alpha = 0.85f * strength),
+                    1f to canvas.copy(alpha = strength),
                 )
                 drawRect(
                     brush = Brush.verticalGradient(*stops, startY = fadeTop, endY = solidTop),

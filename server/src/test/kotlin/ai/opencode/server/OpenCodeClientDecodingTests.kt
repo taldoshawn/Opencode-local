@@ -932,8 +932,9 @@ class OpenCodeClientDecodingTests {
               ]}
             ]}
         """.trimIndent()
-        assertEquals(listOf("msg_a-text-0"), decode(page).map { it.id })
         withDependencies({ this[SharedStore] = SharedStore.inMemory() }) {
+            shared(SharedKeys.showThinking).set(false)
+            assertEquals(listOf("msg_a-text-0"), decode(page).map { it.id })
             shared(SharedKeys.showThinking).set(true)
             assertEquals(
                 listOf(
@@ -947,19 +948,22 @@ class OpenCodeClientDecodingTests {
 
     @Test
     fun decodesDetailedToolStatesAndShellOutput() {
-        val items = decode(
-            """
-            {"data":[
-              {"id":"msg_shell","type":"shell","shellID":"sh_1","command":"git status","status":"exited","exit":0,"output":{"output":"clean"}},
-              {"id":"msg_failed_shell","type":"shell","shellID":"sh_2","command":"false","status":"exited","exit":1,"output":{"output":""}},
-              {"id":"msg_assistant","type":"assistant","content":[
-                {"type":"reasoning","text":"Thinking","state":{"itemId":"reasoning_1","reasoningEncryptedContent":"opaque"}},
-                {"type":"tool","id":"call_1","name":"edit","state":{"status":"completed","input":{"path":"App.swift"},"content":[{"type":"text","text":"Edited App.swift"}],"metadata":{"files":[{"file":"App.swift","patch":"@@ -1 +1 @@"}]}}},
-                {"type":"tool","id":"call_2","name":"shell","state":{"status":"error","input":{"command":"false"},"error":{"type":"tool.execution","message":"Exited 1"},"content":[{"type":"text","text":"partial"}]}}
-              ]}
-            ]}
-            """.trimIndent(),
-        )
+        val items = withDependencies({ this[SharedStore] = SharedStore.inMemory() }) {
+            shared(SharedKeys.showThinking).set(false)
+            decode(
+                """
+                {"data":[
+                  {"id":"msg_shell","type":"shell","shellID":"sh_1","command":"git status","status":"exited","exit":0,"output":{"output":"clean"}},
+                  {"id":"msg_failed_shell","type":"shell","shellID":"sh_2","command":"false","status":"exited","exit":1,"output":{"output":""}},
+                  {"id":"msg_assistant","type":"assistant","content":[
+                    {"type":"reasoning","text":"Thinking","state":{"itemId":"reasoning_1","reasoningEncryptedContent":"opaque"}},
+                    {"type":"tool","id":"call_1","name":"edit","state":{"status":"completed","input":{"path":"App.swift"},"content":[{"type":"text","text":"Edited App.swift"}],"metadata":{"files":[{"file":"App.swift","patch":"@@ -1 +1 @@"}]}}},
+                    {"type":"tool","id":"call_2","name":"shell","state":{"status":"error","input":{"command":"false"},"error":{"type":"tool.execution","message":"Exited 1"},"content":[{"type":"text","text":"partial"}]}}
+                  ]}
+                ]}
+                """.trimIndent(),
+            )
+        }
 
         assertEquals(4, items.size)
         val calls = toolCalls(items)

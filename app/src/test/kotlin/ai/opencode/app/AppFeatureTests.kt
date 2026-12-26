@@ -374,6 +374,30 @@ class AppFeatureTests {
     }
 
     @Test
+    fun engineRequiresMatching64BitProcess() {
+        val arm = arrayOf("arm64-v8a")
+        assertFalse(ai.opencode.app.local.supportsLocalEngine(false, arm, "arm64-v8a"))
+        assertFalse(ai.opencode.app.local.supportsLocalEngine(false, emptyArray(), "arm64-v8a"))
+        assertFalse(ai.opencode.app.local.supportsLocalEngine(true, arm, "x86_64"))
+        assertTrue(ai.opencode.app.local.supportsLocalEngine(true, arm, "arm64-v8a"))
+        assertTrue(ai.opencode.app.local.supportsLocalEngine(true, arrayOf("x86_64"), "x86_64"))
+    }
+
+    @Test
+    fun remoteOnlyLaunchIgnoresStaleLocalLeaseOnForeground() = runTest {
+        save(OpenCodeServer(
+            url = "http://127.0.0.1:49152", username = "opencode", password = "expired-fixture-lease",
+            headers = listOf(OpenCodeServer.Header("X-OpenCode-Managed-Local", "1")),
+        ))
+        val store = store(shared.appState().copy(isInForeground = false))
+        store.send(AppFeature.Action.ForegroundChanged(true)) { it.copy(isInForeground = true) }
+        store.send(AppFeature.Action.Task)
+        assertTrue(store.state.showsResonance)
+        assertNull(store.state.home)
+        store.finish()
+    }
+
+    @Test
     fun renamedManagedLocalServerDoesNotRestoreExpiredLease() {
         shared.run {
             shared(ServerSharedKeys.savedServer).set(OpenCodeServer(

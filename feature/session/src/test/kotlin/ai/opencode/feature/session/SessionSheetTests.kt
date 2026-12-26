@@ -635,13 +635,16 @@ class SessionSheetTests {
                 assertTrue(content.startsWith("# Export me\n\n**Session ID:** ses_sheet"))
                 assertTrue(content.contains("## User\n\nPlease summarize"))
                 assertTrue(content.contains("Here it is."))
-                assertTrue(content.contains("read · conteúdo privado omitido"))
+                assertTrue(content.contains("Ferramenta `read` · concluída"))
+                assertTrue(content.contains("path = a.swift"))
+                assertTrue(content.contains("    ok"))
                 assertFalse(content.contains("private reasoning"))
             }
             OpenCodeExportFormat.Json -> {
                 val obj = Json.parseToJsonElement(content).jsonObject
                 assertEquals("ses_sheet", obj["info"]?.jsonObject?.get("id")?.jsonPrimitive?.content)
                 assertEquals(2, obj["messages"]?.jsonArray?.size)
+                assertFalse(content.contains("private reasoning"))
             }
         }
         store.send(sheet(SessionSheetFeature.Action.ExportDismissed)) { it.updatingSheet { copy(exportedFile = null) } }

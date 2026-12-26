@@ -58,6 +58,10 @@ class LocalToolsActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        if (!dependency(LocalEngineClient).available) {
+            finish()
+            return
+        }
         androidx.core.content.ContextCompat.startForegroundService(this, Intent(this, LocalEngineService::class.java))
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         lifecycleScope.launch {

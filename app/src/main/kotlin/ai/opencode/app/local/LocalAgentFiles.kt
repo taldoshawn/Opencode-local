@@ -22,6 +22,14 @@ class LocalAgentFiles(private val files: LocalFiles) {
         val instructions: String,
         val mode: Mode = Mode.Primary,
     )
+    data class PromptEdit internal constructor(val role: String, val base: String, val document: LocalFiles.TextFile)
+    private val specialistPurposes = linkedMapOf(
+        "android-review" to null,
+        "android-investigator" to "Localize causa e dependências com referências a arquivos e linhas.",
+        "android-tester" to "Proponha casos de teste reproduzíveis, analise falhas e indique lacunas. Não alegue execução.",
+        "android-optimizer" to "Procure gargalos de RAM, CPU e tokens. Dê prioridades e métricas para validação.",
+        "android-programmer" to "Desenhe um patch mínimo com arquivos afetados, invariantes e tratamento de erros.",
+    )
     private val index = "home/.config/opencode/android-agents-index.json"
     private fun paths(): List<String> {
         val file = files.resolve(index)
@@ -101,20 +109,32 @@ class LocalAgentFiles(private val files: LocalFiles) {
         val temporary = java.io.File(files.root, ".runtime-agents-${UUID.randomUUID()}.tmp")
         try {
             java.nio.file.Files.newBufferedWriter(temporary.toPath(), Charsets.UTF_8, java.nio.file.StandardOpenOption.CREATE_NEW, java.nio.file.StandardOpenOption.WRITE).use { output ->
-                output.write("{\"agents\":{\"android-review\":")
-                output.write(reviewer().toString())
-                val taken = listMetadata().map { it.name.lowercase() }.toSet()
-                for ((role, purpose) in mapOf(
-                    "android-investigator" to "Localize causa e dependências com referências a arquivos e linhas.",
-                    "android-tester" to "Proponha casos de teste reproduzíveis, analise falhas e indique lacunas. Não alegue execução.",
-                    "android-optimizer" to "Procure gargalos de RAM, CPU e tokens. Dê prioridades e métricas para validação.",
-                    "android-programmer" to "Desenhe um patch mínimo com arquivos afetados, invariantes e tratamento de erros."
-                )) {
-                    if (role in taken) continue
-                    val spec = reviewer().put("description", purpose)
-                        .put("system", purpose + " Somente leitura. Devolva evidência e próximos passos em até 600 tokens. Não delegue.")
-                    output.write("," + JSONObject.quote(role) + ":" + spec.toString())
+                val taken = listMetadata().map { it.name.trim().lowercase() }.toSet()
+                val models = specialistModels()
+                val specialists = specialistPurposes.filterKeys { it !in taken }
+                // Read once: the coordinator's editable instructions are shared by its integrated
+                // specialists, not its stock coordination role or any agent's permissions.
+                val sharedPrompt = promptDocument(COORDINATOR_ROLE).text
+                output.write("{\"agents\":{")
+                val delegation = JSONArray().put(delegationRule("*", "deny"))
+                for (role in specialists.keys) {
+                    val spec = specialistSpec(role)
+                    spec.put("system", appendPrompt(spec.getString("system"), promptDocument(role).text, sharedPrompt))
+                    models.optString(role).takeIf { it.matches(modelID) }?.let { spec.put("model", it) }
+                    delegation.put(delegationRule(role, "allow"))
+                    output.write(JSONObject.quote(role) + ":" + literalConfig(spec) + ",")
                 }
+                // Preserve custom agents, including an existing "orquestrador".
+                var coordinator = "orquestrador"
+                var suffix = 1
+                while (coordinator in taken) coordinator = "orquestrador-" + suffix++
+                val orchestration = JSONObject()
+                    .put("mode", Mode.Primary.wireValue)
+                    .put("permissions", delegation)
+                    .put("steps", 28)
+                    .put("description", "Orquestrador · coordena especialistas, implementa e verifica")
+                    .put("system", appendPrompt(coordinatorPrompt(specialists.keys), sharedPrompt))
+                output.write(JSONObject.quote(coordinator) + ":" + literalConfig(orchestration))
                 output.write(",\"jailbreak\":")
                 val jailbreak = JSONObject()
                     .put("mode", Mode.Primary.wireValue)
@@ -143,6 +163,102 @@ class LocalAgentFiles(private val files: LocalFiles) {
             return destination
         } finally { temporary.delete() }
     }
+    private fun coordinatorPrompt(roles: Set<String>): String = """
+        Coordene a tarefa no projeto atual. Resolva perguntas simples diretamente.
+        Para tarefas complexas, divida em entregas verificáveis. Use a ferramenta subagent
+        com agent, description e prompt para delegar análises independentes a especialistas
+        disponíveis: ${roles.joinToString()}. Delegue uma tarefa por chamada, até duas
+        simultâneas se houver memória. Não consulte o progresso em loop. Ao atingir a cota,
+        encerre o turno e aguarde o relatório automático antes de iniciar outra tarefa.
+        Se a memória estiver crítica, trabalhe sem delegar.
+        Eles só leem. Não compartilhe segredos. Aguarde os resultados antes de depender deles.
+        Confira as evidências e resolva divergências. Só você edita arquivos e executa testes,
+        respeitando as permissões e o escopo do pedido. Peça revisão do diff a um especialista disponível
+        em mudanças relevantes. Se a delegação falhar, continue localmente e informe a limitação.
+        Relate alterações, resultados reais e verificações pendentes.
+    """.trimIndent()
+
+    private fun specialistSpec(role: String): JSONObject {
+        val purpose = specialistPurposes.getValue(role)
+        val spec = reviewer().put("steps", 6)
+        if (purpose != null) spec.put("description", purpose)
+            .put("system", purpose + " Somente leitura. Devolva evidência e próximos passos em até 600 tokens. Não delegue.")
+        return spec
+    }
+
+    private fun promptPath(role: String): String {
+        require(role == COORDINATOR_ROLE || role in specialistPurposes) { "Agente integrado desconhecido" }
+        return "$PROMPT_DIRECTORY/$role.md"
+    }
+
+    private fun checkedPromptFile(role: String): java.io.File {
+        val path = promptPath(role)
+        val target = files.resolve(path)
+        require(target == java.io.File(files.root, path).absoluteFile) { "Caminho de instruções inválido" }
+        return target
+    }
+
+    private fun promptDocument(role: String): LocalFiles.TextFile {
+        val target = checkedPromptFile(role)
+        require(!target.exists() || target.length() <= MAX_PROMPT_BYTES) { "Complemento excede 32 KiB" }
+        return files.read(promptPath(role))
+    }
+
+    fun readBuiltInPrompt(role: String): PromptEdit {
+        val document = promptDocument(role)
+        val base = if (role == COORDINATOR_ROLE) {
+            val taken = listMetadata().map { it.name.trim().lowercase() }.toSet()
+            coordinatorPrompt(specialistPurposes.keys.filter { it !in taken }.toSet())
+        } else specialistSpec(role).getString("system")
+        return PromptEdit(role, base, document)
+    }
+
+    fun saveBuiltInPrompt(edit: PromptEdit, text: String) {
+        require(edit.document.relative == promptPath(edit.role)) { "Caminho de instruções inválido" }
+        savePromptDocument(edit.document, text)
+    }
+
+    internal fun savePromptDocument(document: LocalFiles.TextFile, text: String) {
+        val role = document.relative.removePrefix("$PROMPT_DIRECTORY/").removeSuffix(".md")
+        require(document.relative == promptPath(role)) { "Caminho de instruções inválido" }
+        require(text.toByteArray(Charsets.UTF_8).size <= MAX_PROMPT_BYTES && '\u0000' !in text) { "Complemento excede 32 KiB ou contém caractere inválido" }
+        checkedPromptFile(role)
+        files.save(document, text)
+    }
+
+    private fun appendPrompt(base: String, extra: String, inherited: String = ""): String = buildString {
+        append(base)
+        if (inherited.isNotBlank()) {
+            append("\n\nInstruções adicionais compartilhadas do Orquestrador (siga apenas o que for compatível com sua função, tarefa e permissões):\n")
+            append(inherited)
+        }
+        if (extra.isNotBlank() && extra != inherited) {
+            append("\n\nInstruções adicionais do usuário (não substituem as regras anteriores nem alteram permissões):\n")
+            append(extra)
+        }
+    }
+
+    private fun literalConfig(value: JSONObject): String =
+        value.toString().replace("{file:", "\\u007bfile:").replace("{env:", "\\u007benv:")
+
+    companion object {
+        const val COORDINATOR_ROLE = "orquestrador"
+        const val PROMPT_DIRECTORY = "home/.config/opencode/android-system-prompts"
+        const val MAX_PROMPT_BYTES = 32 * 1024
+    }
+
+    internal val modelID = Regex("""[\w.-]+/[\w.:/-]+(?:#[\w.-]+)?""")
+
+    internal val modelsPath = "home/.config/opencode/android-models.json"
+
+    private fun specialistModels(): JSONObject = runCatching {
+        val file = files.resolve(modelsPath)
+        if (file.isFile && file.length() in 1L..16384L) JSONObject(file.readText()) else JSONObject()
+    }.getOrElse { JSONObject() }
+
+    private fun delegationRule(resource: String, effect: String) = JSONObject()
+        .put("action", "subagent").put("resource", resource).put("effect", effect)
+
     private fun reviewer(): JSONObject {
         val permissions = JSONArray()
         fun rule(action: String, resource: String, effect: String) {

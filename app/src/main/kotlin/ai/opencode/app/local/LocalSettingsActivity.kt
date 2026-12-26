@@ -258,6 +258,10 @@ class LocalSettingsActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        if (!dependency(LocalEngineClient).available) {
+            finish()
+            return
+        }
         connectPort = intent.getStringExtra("connectPort").orEmpty()
         lifecycleScope.launch { runCatching { withContext(Dispatchers.IO) { warp } }.onSuccess { warpReady = true }.onFailure { status = getString(R.string.local_settings_error) } }
         responseLanguage = device.responseLanguage
@@ -434,9 +438,13 @@ class LocalSettingsActivity : ComponentActivity() {
                                 if (editing.relative.matches(Regex("projects/[a-zA-Z0-9_-]{1,64}/AGENTS[.]md"))) {
                                     require(text.toByteArray().size<=16384) { "Instruções de projeto excedem 16 KiB." }
                                 }
-                                withContext(Dispatchers.IO) { device.files.save(editing, text) }
+                                val builtInPrompt = editing.relative.startsWith(LocalAgentFiles.PROMPT_DIRECTORY + "/")
+                                withContext(Dispatchers.IO) {
+                                    if (builtInPrompt) LocalAgentFiles(device.files).savePromptDocument(editing, text)
+                                    else device.files.save(editing, text)
+                                }
                                 closeEditor(); loadFolder(location); output = getString(R.string.local_settings_saved)
-                                if (editing.relative.endsWith("/AGENTS.md", true) || editing.relative == device.globalConfig() ||
+                                if (builtInPrompt || editing.relative.endsWith("/AGENTS.md", true) || editing.relative == device.globalConfig() ||
                                     editing.relative.endsWith("/.opencode/opencode.json") || editing.relative.endsWith("/.opencode/opencode.jsonc")) {
                                     if (dependency(LocalEngineClient).reload()) output = "Salvo e recarregado"
                                 }

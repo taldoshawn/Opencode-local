@@ -17,12 +17,14 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.ensureActive
 
 class LocalEngineService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var watchdog: Job? = null
     override fun onCreate() {
         super.onCreate()
+        if (!dependency(LocalEngineClient).available) return
         scope.launch { Toolbox.prepare(applicationContext) }
         val manager = getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(NotificationChannel(CHANNEL, getString(R.string.app_local_engine_channel), NotificationManager.IMPORTANCE_LOW))
@@ -38,6 +40,10 @@ class LocalEngineService : Service() {
             .addAction(Notification.Action.Builder(null, getString(R.string.app_local_engine_stop), stop).build()).build())
     }
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (!dependency(LocalEngineClient).available) {
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
         if (intent?.action == STOP) { watchdog?.cancel(); dependency(LocalEngineClient).stop(); stopSelf(); return START_NOT_STICKY }
         if (watchdog?.isActive != true) watchdog = scope.launch {
             val client = dependency(LocalEngineClient)
@@ -56,8 +62,12 @@ class LocalEngineService : Service() {
                         client.checkHealth()
                     }
                     delay(5000)
-                } catch (e: kotlinx.coroutines.CancellationException) { throw e }
-                catch (_: Exception) { delay(backoff); backoff = (backoff * 2).coerceAtMost(60000L) }
+                } catch (_: Exception) {
+                    // A startup timeout cancels only its own scope.
+                    ensureActive()
+                    delay(backoff)
+                    backoff = (backoff * 2).coerceAtMost(60000L)
+                }
             }
         }
         return START_STICKY

@@ -1,0 +1,15 @@
+<resources>
+    <string name="app_wallpaper_pick">Choose a photo</string>
+    <string name="app_wallpaper_opacity">Wallpaper strength · %1$d%%</string>
+    <string name="app_wallpaper_brightness">Brightness · %1$d%%</string>
+    <string name="app_wallpaper_blur">Blur · %1$d%%</string>
+    <string name="app_wallpaper_dim">Dimming · %1$d%%</string>
+    <string name="app_wallpaper_glass">Translucent chat controls</string>
+    <string name="app_wallpaper_tint">Use wallpaper colors</string>
+    <string name="app_wallpaper_contrast">The theme limits transparency for readability. High contrast turns off translucent controls.</string>
+    <string name="app_wallpaper_apply">Apply to chat</string>
+    <string name="app_wallpaper_remove">Remove photo</string>
+    <string name="app_wallpaper_saved">Wallpaper applied.</string>
+    <string name="app_wallpaper_restored">Default background restored.</string>
+    <string name="app_wallpaper_error">Couldn’t update the wallpaper. Check the image and available storage.</string>
+</resources>

@@ -72,7 +72,10 @@ class OpenCodeLibraryPlugin : Plugin<Project> {
         pluginManager.apply("org.jetbrains.kotlin.plugin.compose")
         pluginManager.apply("org.jetbrains.kotlin.plugin.serialization")
         extensions.configure<LibraryExtension> {
-            configureCommon(target.providers.gradleProperty("android10Compat").orNull == "true")
+            configureCommon(
+                target.providers.gradleProperty("android10Compat").orNull == "true" ||
+                    target.providers.gradleProperty("standalonePermanent").orNull == "true"
+            )
             namespace = "ai.opencode." + path.removePrefix(":").replace(":", ".").replace("-", "")
         }
         configureKotlin()
@@ -107,7 +110,10 @@ class OpenCodeApplicationPlugin : Plugin<Project> {
         pluginManager.apply("org.jetbrains.kotlin.plugin.compose")
         pluginManager.apply("org.jetbrains.kotlin.plugin.serialization")
         extensions.configure<ApplicationExtension> {
-            configureCommon(target.providers.gradleProperty("android10Compat").orNull == "true")
+            configureCommon(
+                target.providers.gradleProperty("android10Compat").orNull == "true" ||
+                    target.providers.gradleProperty("standalonePermanent").orNull == "true"
+            )
             defaultConfig.targetSdk = OpenCodeBuild.TARGET_SDK
         }
         configureKotlin()

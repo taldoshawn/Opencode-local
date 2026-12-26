@@ -425,3 +425,5 @@ OpenCode dark uses a black canvas. The initial appearance is dark. Stored choice
 ### Android Lab 0.9.8
 
 BrandPalette uses richer syntax colors for the Android dark theme.
+
+Android-only `LocalChatGlass` shares optional session surface and user bubble colors without changing the global theme.

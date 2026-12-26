@@ -23,4 +23,6 @@ dependencies {
     implementation(libs.coil.svg)
     // android.icu (SessionContextText's compact window) in the ported SessionSheetTests line.
     testImplementation(libs.robolectric)
+    testImplementation(libs.compose.ui.test.junit4)
+    debugImplementation(libs.compose.ui.test.manifest)
 }

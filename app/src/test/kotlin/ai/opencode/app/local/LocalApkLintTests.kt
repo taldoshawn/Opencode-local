@@ -2,6 +2,9 @@ package ai.opencode.app.local
 
 import ai.opencode.core.sharing.SharedKey
 import ai.opencode.core.sharing.SharedStore
+import ai.opencode.server.OpenCodeClient
+import ai.opencode.server.OpenCodeServer
+import ai.opencode.server.model.OpenCodeSession
 import android.app.Application
 import org.robolectric.RuntimeEnvironment
 import kotlinx.coroutines.CoroutineStart
@@ -102,15 +105,26 @@ class LocalApkLintTests {
         val bridge = LocalDeviceBridge(context,WirelessAdb())
         val apk = File(project,"sample.apk")
         try {
-            ai.opencode.core.dependencies.withDependenciesSuspending({ this[LocalApkLint] = service }) {
+            val server = OpenCodeServer(url="http://127.0.0.1:4096", username="opencode", password="fixture")
+            ai.opencode.core.dependencies.withDependenciesSuspending({
+                this[LocalApkLint] = service
+                this[LocalEngineClient] = LocalEngineClient(start={ server },stop={},pid={ null })
+                this[OpenCodeClient] = OpenCodeClient.testValue.copy(getSession={ requestedServer, id ->
+                    assertEquals(server, requestedServer)
+                    assertEquals("ses_fixture", id)
+                    OpenCodeSession(id=id,serverTitle="Fixture",projectID="fixture",directory=project.canonicalPath,updatedAt=java.time.Instant.EPOCH)
+                })
+            }) {
                 suspend fun dispatch(method:String, name:String = "", args:JSONObject = JSONObject()) =
                     bridge.dispatch(JSONObject().put("id",1).put("method",method)
                         .put("params",JSONObject().put("name",name).put("arguments",args))).getJSONObject("result")
                 val tools = dispatch("tools/list").getJSONArray("tools")
                 val names = (0 until tools.length()).map { tools.getJSONObject(it).getString("name") }
                 assertTrue(names.containsAll(listOf("apklint_decompile","apklint_status","apklint_cancel","apklint_wait","github_action_wait")))
-                val args = JSONObject().put("path",apk.name).put("project_directory",project.path)
-                suspend fun request() = dispatch("tools/call","apklint_decompile",args)
+                fun args() = JSONObject().put("path",apk.name).put("project_directory",project.canonicalPath)
+                assertTrue(dispatch("tools/call","apklint_decompile",args()).getBoolean("isError"))
+                assertEquals(0, requests.get())
+                suspend fun request() = dispatch("tools/call","apklint_decompile",args().put("session_id","ses_fixture"))
                 java.io.RandomAccessFile(apk,"rw").use { it.setLength(LocalApkLint.MAX_APK+1) }
                 assertTrue(request().getBoolean("isError"))
                 apk.writeText("invalid")

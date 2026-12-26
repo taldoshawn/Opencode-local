@@ -34,7 +34,10 @@ import java.util.Base64
 import java.util.Properties
 
 fun OpenCodeServer.isManagedLocalEngine(): Boolean =
-    headers.any { it.name.equals("X-OpenCode-Managed-Local", ignoreCase = true) && it.value == "1" }
+    persistenceID == "opencode-standalone-local-v1"
+
+internal fun supportsLocalEngine(process64: Boolean, supported64: Array<String>, engineAbi: String): Boolean =
+    process64 && engineAbi in supported64 && (engineAbi == "arm64-v8a" || engineAbi == "x86_64")
 
 class LocalEngineClient(
     val start: suspend () -> OpenCodeServer,
@@ -49,6 +52,12 @@ class LocalEngineClient(
     companion object Key : DependencyKey<LocalEngineClient> {
         override val liveValue: LocalEngineClient
             get() {
+                if (!supportsLocalEngine(android.os.Process.is64Bit(), android.os.Build.SUPPORTED_64_BIT_ABIS, ai.opencode.app.BuildConfig.STANDALONE_ABI)) {
+                    return LocalEngineClient(
+                        start = { error("Local engine unavailable for this ABI") },
+                        stop = {}, pid = { null }, available = false,
+                    )
+                }
                 val owner = EngineOwner(dependency(AppContext))
                 return LocalEngineClient(owner::start, owner::stop, owner::pid, checkHealth = owner::checkHealth, reload = owner::reload, restartNetwork = owner::restartNetwork, testCodex = owner::testCodex)
             }
@@ -61,6 +70,7 @@ class LocalEngineClient(
 private class EngineOwner(private val context: Context) {
     private val mutex = Mutex()
     private val effortMutex = Mutex()
+    private val stopGeneration = java.util.concurrent.atomic.AtomicLong()
     private var codexId: String? = null
     private val harnessEffort = kotlinx.coroutines.flow.MutableStateFlow(ai.opencode.server.model.HarnessEffort.Standard)
     private val readers = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -155,8 +165,12 @@ private class EngineOwner(private val context: Context) {
     }
 
     fun stop() {
-        if (LocalNetworkSettings.warpEnabled()) warp.stop()
-        stopProcess()
+        stopGeneration.incrementAndGet()
+        try {
+            if (LocalNetworkSettings.warpEnabled()) warp.stop()
+        } finally {
+            stopProcess()
+        }
     }
 
     private fun stopProcess() {
@@ -167,6 +181,10 @@ private class EngineOwner(private val context: Context) {
             it.destroy()
             readers.launch { delay(3000); if (it.isAlive) it.destroyForcibly() }
         }
+        clearEndpoint()
+    }
+
+    private fun clearEndpoint() {
         ai.opencode.server.live.LocalDirectoryPolicy.prepare=null
         ai.opencode.feature.session.SessionTools.local=null
         endpoint = null
@@ -174,7 +192,9 @@ private class EngineOwner(private val context: Context) {
     }
 
     suspend fun start(): OpenCodeServer = withContext(Dispatchers.IO) {
+        val generation = stopGeneration.get()
         mutex.withLock {
+            check(generation == stopGeneration.get()) { "Engine stopped" }
             endpoint?.takeIf { child?.isAlive == true }?.let { return@withLock it }
             check(android.os.SystemClock.elapsedRealtime() - failedAt >= 3000 || failedAt == 0L) { "Engine backoff" }
             val previous = child
@@ -277,8 +297,9 @@ private class EngineOwner(private val context: Context) {
                     environment()["NO_PROXY"] = "127.0.0.1,localhost,::1"
                 }.start()
             child = process
-            val readyLine = readOutput(process)
             try {
+                check(generation == stopGeneration.get()) { "Engine stopped" }
+                val readyLine = readOutput(process)
                 // Software-emulated x86 test devices may spend minutes decoding the bundle.
                 val emulatedTest = ai.opencode.app.BuildConfig.STANDALONE_ABI == "x86_64"
                 val server = withTimeout(if (emulatedTest) 480_000L else 90_000L) {
@@ -296,7 +317,9 @@ private class EngineOwner(private val context: Context) {
                                 connection.connectTimeout = 5000; connection.readTimeout = 5000
                                 connection.instanceFollowRedirects = false
                                 connection.setRequestProperty("Authorization", auth)
-                                JSONObject(connection.inputStream.bufferedReader().use { it.readText().take(65536) })
+                                val bytes = connection.inputStream.use { it.readUpToCompat(65537) }
+                                check(bytes.size <= 65536) { "Engine metadata too large" }
+                                JSONObject(bytes.toString(Charsets.UTF_8))
                             } finally { connection.disconnect() }
                         }
                         check(info.getString("version") == "2.5.1") { "Unexpected engine version" }
@@ -382,16 +405,19 @@ private class EngineOwner(private val context: Context) {
                         ProjectArchive(device,project).update(relative,true,sessionID,origin)
                     }
                 )
+                currentCoroutineContext().ensureActive()
+                check(generation == stopGeneration.get() && process.isAlive) { "Engine stopped" }
                 server
             } catch (error: Throwable) {
-                if (usingWarp) warp.stop()
+                clearEndpoint()
+                runCatching { process.destroyForcibly() }
+                runCatching { process.outputStream.close() }
+                runCatching { process.inputStream.close() }
+                runCatching { process.errorStream.close() }
+                if (!process.isAlive) child = null
+                if (usingWarp) runCatching { warp.stop() }
                 diagnostics.record("engine_start_failed", "type=${error.javaClass.simpleName}")
                 failedAt = android.os.SystemClock.elapsedRealtime()
-                process.outputStream.close()
-                process.destroyForcibly()
-                process.inputStream.close()
-                process.errorStream.close()
-                child = null
                 if (error is CancellationException) throw error
                 throw IllegalStateException("Local engine startup failed", error)
             }

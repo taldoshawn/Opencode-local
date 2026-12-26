@@ -260,7 +260,8 @@ class OpenCodeEventDecodingTests {
     }
 
     @Test
-    fun reasoningFramesDecodeWithoutTheirText() {
+    fun reasoningFramesDecodeWithoutTheirText() = withDependencies({ this[SharedStore] = SharedStore.inMemory() }) {
+        shared(SharedKeys.showThinking).set(false)
         val thinking = "hmm ".repeat(10_000)
         val cases = listOf(
             Triple("session.reasoning.delta", "delta", ReasoningDelta("m", 2)),
@@ -291,8 +292,8 @@ class OpenCodeEventDecodingTests {
 
     @Test
     fun adjacentDeltasForOnePartCoalesceWithoutReordering() {
-        val pending = mutableListOf<OpenCodeLiveContentEvent>()
-        pending.appendCoalescingDeltas(
+        val pending = PendingContent()
+        pending.append(
             listOf(
                 TextDelta("m", 0, "Hel"),
                 TextDelta("m", 0, "lo"),
@@ -304,7 +305,7 @@ class OpenCodeEventDecodingTests {
                 ToolInputDelta("m", "t", "{\"a\""),
             ),
         )
-        pending.appendCoalescingDeltas(
+        pending.append(
             listOf(
                 ToolInputDelta("m", "t", ":1}"),
                 ToolInputDelta("m", "u", "{}"),
@@ -326,7 +327,37 @@ class OpenCodeEventDecodingTests {
                 TextEnded("m", 0, "Hello!"),
                 TextDelta("m", 0, "late"),
             ),
-            pending,
+            pending.drain(),
+        )
+    }
+
+    @Test
+    fun reasoningDeltasDoNotDropTextAcrossHiddenMarkers() {
+        val pending = PendingContent()
+        pending.append(listOf(
+            ReasoningDelta("m", 0),
+            ReasoningDelta("m", 0, "vis"),
+            ReasoningDelta("m", 0, "ible"),
+            ReasoningDelta("m", 0),
+            ReasoningDelta("m", 0, "again"),
+        ))
+        assertEquals(listOf(
+            ReasoningDelta("m", 0),
+            ReasoningDelta("m", 0, "visible"),
+            ReasoningDelta("m", 0),
+            ReasoningDelta("m", 0, "again"),
+        ), pending.drain())
+    }
+
+    @Test
+    fun largeBurstPreservesSnapshotsAndMessageBoundaries() {
+        val pending = PendingContent()
+        repeat(4096) { pending.append(listOf(TextDelta("m", 0, "abcdefgh"))) }
+        pending.append(listOf(TextDelta("m", 0, "!", "full!"), TextDelta("n", 0, "other")))
+        assertEquals(3, pending.size)
+        assertEquals(
+            listOf(TextDelta("m", 0, "abcdefgh".repeat(4096)), TextDelta("m", 0, "!", "full!"), TextDelta("n", 0, "other")),
+            pending.drain(),
         )
     }
 

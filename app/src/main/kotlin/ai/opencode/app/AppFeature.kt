@@ -608,7 +608,8 @@ class AppFeature : Reducer<AppFeature.State, AppFeature.Action> {
             if (dependency(ExperimentalFeatures).isEnabled(ExperimentalFeature.soundEffects)) dependency(SoundEffectsClient).prepare()
             // Restored home owns revalidation; never replace its cached list with setup.
             val saved = state.savedServer.value
-            if (saved?.isManagedLocalEngine() == true && state.connection == State.Connection.Connecting) Reduced(state)
+            if (saved?.isManagedLocalEngine() == true && (state.connection == State.Connection.Connecting ||
+                    !dependency(ai.opencode.app.local.LocalEngineClient).available)) Reduced(state)
             else if (saved?.isManagedLocalEngine() == true && state.home != null && state.connection == State.Connection.Connected) {
                 Reduced(state, Effect.run { send -> send(Action.LocalEngineReady(runCatching { dependency(ai.opencode.app.local.LocalEngineClient).start() })) })
             }
@@ -630,7 +631,8 @@ class AppFeature : Reducer<AppFeature.State, AppFeature.Action> {
         is Action.ForegroundChanged -> {
             if (state.isInForeground != action.isInForeground) AppLog.app.info { if (action.isInForeground) "Foreground" else "Background" }
             val next = state.copy(isInForeground = action.isInForeground)
-            if (action.isInForeground && state.savedServer.value?.isManagedLocalEngine() == true) {
+            if (action.isInForeground && state.savedServer.value?.isManagedLocalEngine() == true &&
+                dependency(ai.opencode.app.local.LocalEngineClient).available) {
                 Reduced(next, Effect.run { send -> send(Action.LocalEngineReady(runCatching { dependency(ai.opencode.app.local.LocalEngineClient).start() })) })
             } else Reduced(next)
         }

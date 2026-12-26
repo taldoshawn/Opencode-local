@@ -1,103 +1,126 @@
 package ai.opencode.app.local
 
-import ai.opencode.feature.settings.*
-import android.graphics.*
+import ai.opencode.app.R
+import ai.opencode.core.ui.OpenCodeShape
+import ai.opencode.core.ui.OpenCodeTheme
+import ai.opencode.feature.session.WallpaperImage
+import ai.opencode.feature.session.WallpaperStore
+import ai.opencode.feature.session.WallpaperStyle
+import ai.opencode.feature.settings.SettingsButtonRow
+import ai.opencode.feature.settings.SettingsText
+import ai.opencode.feature.settings.SettingsToggleRow
+import android.graphics.Bitmap
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.material3.*
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.*
-import java.io.File
 
 @Composable
 internal fun ChatStylePanel() {
-    val context=LocalContext.current
-    val prefs=remember { context.getSharedPreferences("chat-style",0) }
-    val file=remember { File(context.noBackupFilesDir,"wallpaper.jpg") }
-    val scope=rememberCoroutineScope()
-    var preview by remember { mutableStateOf<Bitmap?>(null) }
-    var alpha by remember { mutableFloatStateOf(prefs.getFloat("opacity",.24f)) }
-    var light by remember { mutableFloatStateOf(1f) }
-    var blur by remember { mutableFloatStateOf(0f) }
-    var message by remember { mutableStateOf("") }
-    var busy by remember { mutableStateOf(false) }
-    val select=rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        if(uri!=null) scope.launch {
-            busy=true
-            try {
-                preview=withContext(Dispatchers.IO) {
-                    ImageDecoder.decodeBitmap(ImageDecoder.createSource(context.contentResolver,uri)) { decoder,info,_ ->
-                        val size=info.size
-                        val factor=minOf(1.0,1440.0/maxOf(size.width,size.height))
-                        decoder.setTargetSize(maxOf(1,(size.width*factor).toInt()),maxOf(1,(size.height*factor).toInt()))
-                        decoder.allocator=ImageDecoder.ALLOCATOR_SOFTWARE
-                    }
-                }
-                message="Ajuste e toque em Aplicar."
-            } catch (_: java.io.IOException) { message="Não foi possível abrir essa imagem." }
-              catch (_: SecurityException) { message="Escolha uma imagem acessível." }
-              catch (_: IllegalArgumentException) { message="Formato de imagem inválido." }
-            finally { busy=false }
+    val context = LocalContext.current
+    val store = remember(context) { WallpaperStore(context) }
+    val scope = rememberCoroutineScope()
+    var image by remember { mutableStateOf<Bitmap?>(null) }
+    var replacement by remember { mutableStateOf(false) }
+    var style by remember { mutableStateOf(WallpaperStyle()) }
+    var message by remember { mutableIntStateOf(0) }
+    var busy by remember { mutableStateOf(true) }
+
+    suspend fun update(block: suspend () -> Unit) {
+        busy = true
+        message = 0
+        try {
+            block()
+        } catch (cancel: CancellationException) {
+            throw cancel
+        } catch (_: Exception) {
+            message = R.string.app_wallpaper_error
+        } finally {
+            busy = false
         }
     }
-    SettingsButtonRow(title="Escolher foto do aparelho",enabled=!busy,onClick={ select.launch("image/*") })
-    val original=preview
-    val filtered by produceState<Bitmap?>(null,original,blur,light) {
-        value=null
-        if(original!=null) {
-            delay(120)
-            val scale=1f+blur*38f
-            val brightness=light
-            value=withContext(Dispatchers.Default) {
-                val small=Bitmap.createScaledBitmap(original,maxOf(1,(original.width/scale).toInt()),maxOf(1,(original.height/scale).toInt()),true)
-                val result=Bitmap.createBitmap(original.width,original.height,Bitmap.Config.ARGB_8888)
-                val paint=Paint(Paint.FILTER_BITMAP_FLAG)
-                paint.colorFilter=ColorMatrixColorFilter(ColorMatrix().apply { setScale(brightness,brightness,brightness,1f) })
-                Canvas(result).drawBitmap(small,null,Rect(0,0,result.width,result.height),paint)
-                result
+
+    LaunchedEffect(store) {
+        update {
+            style = store.style()
+            image = store.read()
+        }
+    }
+    val select = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) scope.launch {
+            update {
+                image = store.read(uri) ?: throw java.io.IOException()
+                replacement = true
             }
         }
     }
-    Column(Modifier.padding(16.dp)) {
-        filtered?.let { androidx.compose.foundation.Image(it.asImageBitmap(),null,Modifier.fillMaxWidth().height(148.dp),alpha=alpha,contentScale=ContentScale.Crop) }
-        Text("Opacidade · ${(alpha*100).toInt()}%")
-        Slider(value=alpha,onValueChange={alpha=it},enabled=!busy)
-        if(original!=null) {
-            Text("Brilho · ${(light*100).toInt()}%")
-            Slider(value=light,onValueChange={light=it},valueRange=.1f..1.5f,enabled=!busy)
-            Text("Desfoque · ${(blur*100).toInt()}%")
-            Slider(value=blur,onValueChange={blur=it},enabled=!busy)
-        }
-        if(message.isNotEmpty()) Text(message,style=SettingsText.summary)
-    }
-    SettingsButtonRow(title="Aplicar ao chat",enabled=!busy && (filtered!=null || (original==null && file.exists())),onClick={
-        val result=filtered
-        scope.launch {
-            busy=true
-            try {
-                if(result!=null) withContext(Dispatchers.IO) {
-                    val tmp=File.createTempFile("wall",".jpg",file.parentFile)
-                    try {
-                        tmp.outputStream().use { if(!result.compress(Bitmap.CompressFormat.JPEG,90,it)) throw java.io.IOException() }
-                        if(!tmp.renameTo(file)) throw java.io.IOException()
-                    } finally { tmp.delete() }
+    SettingsButtonRow(title = stringResource(R.string.app_wallpaper_pick), enabled = !busy, onClick = { select.launch("image/*") })
+    if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+    val source = image
+    if (source != null) {
+        val blur = style.blur
+        val preview by produceState(source, source, blur) {
+            if (blur == 0f) value = source else {
+                delay(120)
+                value = withContext(Dispatchers.Default) {
+                    val scale = maxOf(1f + blur * 38f, maxOf(source.width, source.height) / 640f)
+                    Bitmap.createScaledBitmap(
+                        source, maxOf(1, (source.width / scale).toInt()), maxOf(1, (source.height / scale).toInt()), true,
+                    )
                 }
-                prefs.edit().putFloat("opacity",alpha).putLong("revision",System.currentTimeMillis()).apply()
-                message="Fundo aplicado."
-            } catch (_: java.io.IOException) { message="Falha ao salvar a imagem." }
-            finally { busy=false }
+            }
+        }
+        Column(Modifier.padding(horizontal = 16.dp)) {
+            WallpaperImage(preview, style, Modifier.fillMaxWidth().height(148.dp).clip(OpenCodeShape.control).background(OpenCodeTheme.colors.canvas))
+            Adjustment(R.string.app_wallpaper_opacity, style.opacity, !busy) { style = style.copy(opacity = it) }
+            Adjustment(R.string.app_wallpaper_brightness, style.brightness, !busy, .1f..1.5f) { style = style.copy(brightness = it) }
+            Adjustment(R.string.app_wallpaper_blur, style.blur, !busy) { style = style.copy(blur = it) }
+            Adjustment(R.string.app_wallpaper_dim, style.dim, !busy) { style = style.copy(dim = it) }
+        }
+        SettingsToggleRow(stringResource(R.string.app_wallpaper_glass), style.glass, { style = style.copy(glass = it) }, enabled = !busy)
+        if (style.glass) {
+            SettingsToggleRow(stringResource(R.string.app_wallpaper_tint), style.automaticColor, { style = style.copy(automaticColor = it) }, enabled = !busy)
+        }
+        Text(stringResource(R.string.app_wallpaper_contrast), style = SettingsText.summary, modifier = Modifier.padding(horizontal = 16.dp))
+    }
+    if (message != 0) Text(stringResource(message), style = SettingsText.summary, modifier = Modifier.padding(16.dp))
+    SettingsButtonRow(title = stringResource(R.string.app_wallpaper_apply), enabled = !busy && source != null, onClick = {
+        scope.launch {
+            update {
+                store.save(style, if (replacement) source else null)
+                replacement = false
+                message = R.string.app_wallpaper_saved
+            }
         }
     })
-    SettingsButtonRow(title="Remover imagem",enabled=!busy,onClick={
-        if(!file.exists() || file.delete()) {
-            prefs.edit().clear().putLong("revision",0).apply()
-            preview=null; alpha=.24f; light=1f; blur=0f; message="Fundo padrão restaurado."
-        } else message="Falha ao remover a imagem."
+    SettingsButtonRow(title = stringResource(R.string.app_wallpaper_remove), enabled = !busy, onClick = {
+        scope.launch {
+            update {
+                store.remove()
+                image = null
+                replacement = false
+                style = WallpaperStyle()
+                message = R.string.app_wallpaper_restored
+            }
+        }
     })
+}
+
+@Composable
+private fun Adjustment(label: Int, value: Float, enabled: Boolean, range: ClosedFloatingPointRange<Float> = 0f..1f, change: (Float) -> Unit) {
+    val title = stringResource(label, (value * 100).toInt())
+    Text(title)
+    Slider(value, change, Modifier.semantics { contentDescription = title }, enabled = enabled, valueRange = range)
 }

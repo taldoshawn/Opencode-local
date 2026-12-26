@@ -16,6 +16,30 @@ import org.json.JSONObject
 
 @RunWith(AndroidJUnit4::class)
 class EngineInstrumentedTest {
+    @Test fun remoteEngineSession() = runBlocking<Unit> {
+        org.junit.Assume.assumeTrue(
+            androidx.test.platform.app.InstrumentationRegistry.getArguments().getString("remoteFixture") == "true"
+        )
+        val server = ai.opencode.server.OpenCodeServer(
+            url = "http://127.0.0.1:44117", username = "opencode", password = "fixture-only"
+        )
+        val connection = URL(server.url + "/api/session").openConnection(Proxy.NO_PROXY) as HttpURLConnection
+        val id = try {
+            connection.connectTimeout = 10000
+            connection.readTimeout = 60000
+            connection.requestMethod = "POST"
+            connection.doOutput = true
+            connection.setRequestProperty("Content-Type", "application/json")
+            val auth = Base64.getEncoder().encodeToString("opencode:${server.password}".toByteArray())
+            connection.setRequestProperty("Authorization", "Basic $auth")
+            connection.outputStream.use { it.write("{}".toByteArray()) }
+            assertEquals(200, connection.responseCode)
+            JSONObject(connection.inputStream.bufferedReader().use { it.readText() }).getJSONObject("data").getString("id")
+        } finally { connection.disconnect() }
+        assertTrue(id.startsWith("ses_"))
+        assertTrue(LocalSessionFiles(server).list().any { it.id == id })
+    }
+
     @Test fun selectEachAvailableChatModelWithoutSending() = runBlocking<Unit> {
         val engine = dependency(LocalEngineClient)
         try {
