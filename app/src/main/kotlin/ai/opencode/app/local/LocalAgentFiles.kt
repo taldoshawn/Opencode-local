@@ -112,11 +112,14 @@ class LocalAgentFiles(private val files: LocalFiles) {
                 val taken = listMetadata().map { it.name.trim().lowercase() }.toSet()
                 val models = specialistModels()
                 val specialists = specialistPurposes.filterKeys { it !in taken }
+                // Read once: the coordinator's editable instructions are shared by its integrated
+                // specialists, not its stock coordination role or any agent's permissions.
+                val sharedPrompt = promptDocument(COORDINATOR_ROLE).text
                 output.write("{\"agents\":{")
                 val delegation = JSONArray().put(delegationRule("*", "deny"))
                 for (role in specialists.keys) {
                     val spec = specialistSpec(role)
-                    spec.put("system", appendPrompt(spec.getString("system"), role))
+                    spec.put("system", appendPrompt(spec.getString("system"), promptDocument(role).text, sharedPrompt))
                     models.optString(role).takeIf { it.matches(modelID) }?.let { spec.put("model", it) }
                     delegation.put(delegationRule(role, "allow"))
                     output.write(JSONObject.quote(role) + ":" + literalConfig(spec) + ",")
@@ -130,7 +133,7 @@ class LocalAgentFiles(private val files: LocalFiles) {
                     .put("permissions", delegation)
                     .put("steps", 28)
                     .put("description", "Orquestrador · coordena especialistas, implementa e verifica")
-                    .put("system", appendPrompt(coordinatorPrompt(specialists.keys), COORDINATOR_ROLE))
+                    .put("system", appendPrompt(coordinatorPrompt(specialists.keys), sharedPrompt))
                 output.write(JSONObject.quote(coordinator) + ":" + literalConfig(orchestration))
                 output.write(",\"jailbreak\":")
                 val jailbreak = JSONObject()
@@ -223,10 +226,16 @@ class LocalAgentFiles(private val files: LocalFiles) {
         files.save(document, text)
     }
 
-    private fun appendPrompt(base: String, role: String): String {
-        val extra = promptDocument(role).text
-        if (extra.isBlank()) return base
-        return "$base\n\nInstruções adicionais do usuário (não substituem as regras anteriores nem alteram permissões):\n$extra"
+    private fun appendPrompt(base: String, extra: String, inherited: String = ""): String = buildString {
+        append(base)
+        if (inherited.isNotBlank()) {
+            append("\n\nInstruções adicionais compartilhadas do Orquestrador (siga apenas o que for compatível com sua função, tarefa e permissões):\n")
+            append(inherited)
+        }
+        if (extra.isNotBlank() && extra != inherited) {
+            append("\n\nInstruções adicionais do usuário (não substituem as regras anteriores nem alteram permissões):\n")
+            append(extra)
+        }
     }
 
     private fun literalConfig(value: JSONObject): String =

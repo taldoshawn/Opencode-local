@@ -8,6 +8,8 @@ O fluxo [beta3](.github/workflows/beta3.yml) gera por padrão um APK Android10pl
 
 No seletor de agentes, escolha orquestrador para coordenar análises com especialistas de leitura. O agente principal implementa e testa. A delegação depende do suporte do modelo às ferramentas. Se o nome já estiver ocupado, o agente integrado recebe sufixo numérico.
 
+As instruções adicionais editáveis do Orquestrador são compartilhadas automaticamente com seus especialistas integrados, além do prompt próprio de cada função e dos arquivos AGENTS.md global e do projeto ativo. O prompt-base de coordenação não é replicado: especialistas continuam somente leitura, com suas permissões e cotas originais. Agentes personalizados têm suas próprias instruções e não são incluídos automaticamente na delegação do Orquestrador.
+
 Em **Shizuku e root**, autorize apenas o método que deseja usar. O ADB fica nas opções avançadas.
 
 ## Versão anterior · OpenCode Local 2.0 beta 2

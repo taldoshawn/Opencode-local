@@ -49,8 +49,26 @@ fun main(args: Array<String>) {
             check(old.opt(key)?.toString() == new.opt(key)?.toString())
         }
     }
-    check(after.getJSONObject("android-review").getString("system").startsWith(review.base))
-    check(after.getJSONObject("android-review").getString("system").endsWith("Revise o resultado com referências."))
+    val reviewSystem = after.getJSONObject("android-review").getString("system")
+    check(reviewSystem.startsWith(review.base))
+    check(reviewSystem.endsWith("Revise o resultado com referências."))
+    for (role in listOf("android-review", "android-investigator", "android-tester", "android-optimizer")) {
+        val system = after.getJSONObject(role).getString("system")
+        check(system.startsWith(reopened.readBuiltInPrompt(role).base))
+        check(system.indexOf(extra) >= 0 && system.indexOf(extra) == system.lastIndexOf(extra))
+        check(original !in system)
+        val old = before.getJSONObject(role)
+        val new = after.getJSONObject(role)
+        for (key in listOf("mode", "steps", "permissions", "model")) {
+            check(old.opt(key)?.toString() == new.opt(key)?.toString())
+        }
+    }
+    // Identical shared and specialist supplements must not be duplicated.
+    val tester = reopened.readBuiltInPrompt("android-tester")
+    reopened.saveBuiltInPrompt(tester, extra)
+    val same = runtime(reopened).getJSONObject("android-tester").getString("system")
+    check(same.indexOf(extra) >= 0 && same.indexOf(extra) == same.lastIndexOf(extra))
+    reopened.saveBuiltInPrompt(reopened.readBuiltInPrompt("android-tester"), "")
     check(runCatching { reopened.readBuiltInPrompt("../bad") }.isFailure)
     check(runCatching { reopened.saveBuiltInPrompt(reopened.readBuiltInPrompt("orquestrador"), "é".repeat(16385)) }.isFailure)
     check(reopened.readBuiltInPrompt("orquestrador").document.text == extra)
@@ -72,9 +90,15 @@ fun main(args: Array<String>) {
     val reset = runtime(reopened)
     check(reset.getJSONObject("orquestrador-1").getString("system") == original)
     check(reset.getJSONObject("android-review").getString("system") == review.base)
+    for (role in listOf("android-investigator", "android-tester", "android-optimizer"))
+        check(reset.getJSONObject(role).getString("system") == reopened.readBuiltInPrompt(role).base)
 
     reopened.saveBuiltInPrompt(reopened.readBuiltInPrompt("orquestrador"), "ANDROID_COORDINATOR_SUPPLEMENT_123")
     reopened.saveBuiltInPrompt(reopened.readBuiltInPrompt("android-review"), "ANDROID_REVIEW_SUPPLEMENT_456")
-    runtime(reopened)
+    reopened.saveBuiltInPrompt(reopened.readBuiltInPrompt("android-investigator"), "ANDROID_INVESTIGATOR_SUPPLEMENT_789")
+    val custom = reopened.list().first { it.name == "android-programmer" }
+    reopened.save(custom.copy(instructions = "ANDROID_COLLIDED_CUSTOM_PROMPT_321"))
+    // Reopen the actual persistent files before generating the fixture configuration.
+    runtime(LocalAgentFiles(LocalFiles(File(args.single()))))
     println("PERSISTENT_BUILTIN_PROMPTS_OK")
 }

@@ -350,7 +350,7 @@ if args.codex_bin:
     env['OC_CODEX_BIN']=str(args.codex_bin.absolute())
     env['OC_ANDROID_MANAGED']='1'
 device = None
-if args.case == 'project_managed':
+if args.case == 'project_managed' or args.coordinator_fixture:
     import hashlib
     hub = base / 'project-hub'
     rooms = hub / 'rooms'
@@ -414,7 +414,7 @@ try:
             print('HTTP_ERROR', path, e.code, e.read()[:1000], flush=True)
             raise
     time.sleep(6)
-    session = api('/api/session', 'POST', {'location':{'directory':str(root)}} if args.case == 'project_managed' else {})['data']['id']
+    session = api('/api/session', 'POST', {'location':{'directory':str(root)}} if args.case == 'project_managed' or args.coordinator_fixture else {})['data']['id']
     print('SESSION', session, flush=True)
     if args.codex_bin:
         import urllib.parse
@@ -696,8 +696,18 @@ try:
                          if len([m for m in r['messages'] if m['role'] == 'tool']) == 5)
             assert any('ANDROID_COORDINATOR_SUPPLEMENT_123' in str(m.get('content'))
                        for r in requests if r not in child_requests for m in r.get('messages', []) if m.get('role') == 'system')
-            assert any('ANDROID_REVIEW_SUPPLEMENT_456' in str(m.get('content'))
-                       for r in child_requests for m in r.get('messages', []) if m.get('role') == 'system')
+            # Inspect each real provider request issued by the two delegated sessions.
+            markers = ('ANDROID_COORDINATOR_SUPPLEMENT_123', 'GLOBAL_RULE_FIXTURE_314', 'RULE_FIXTURE_058')
+            own_markers = {'audit': 'ANDROID_REVIEW_SUPPLEMENT_456', 'chat': 'ANDROID_INVESTIGATOR_SUPPLEMENT_789'}
+            for r in child_requests:
+                system = '\n'.join(str(m.get('content')) for m in r.get('messages', []) if m.get('role') == 'system')
+                assert all(marker in system for marker in markers), (r['model'], system)
+                assert own_markers[r['model']] in system, (r['model'], system)
+                assert all(marker not in system for model, marker in own_markers.items() if model != r['model']), r['model']
+                assert 'Só você edita arquivos e executa testes' not in system, r['model']
+                assert 'ANDROID_COLLIDED_CUSTOM_PROMPT_321' not in system, r['model']
+                assert system.count('ANDROID_COORDINATOR_SUPPLEMENT_123') == 1, r['model']
+            print('COORDINATOR_CHILD_INSTRUCTIONS_OK', flush=True)
             assert rendered.count('FIXTURE_INDEPENDENT_FINDING') >= 2
             assert 'Memory critical' in batch[0]
             assert all('working in the background' in batch[i] for i in [1, 3])

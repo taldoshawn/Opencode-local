@@ -10,7 +10,7 @@
     <string name="local_builtin_prompts">Built-in system prompts</string>
     <string name="local_builtin_prompt_base">Default instructions (read only)</string>
     <string name="local_builtin_prompt_extra">Your additional instructions</string>
-    <string name="local_builtin_prompt_help">Add instructions separately for each built-in agent. Default behavior, permissions and step limits stay in force.</string>
+    <string name="local_builtin_prompt_help">Add instructions separately for each built-in agent. Orchestrator additions are shared with its built-in specialists. Default behavior, permissions and step limits stay in force.</string>
     <string name="local_builtin_prompt_storage">Saved privately as Markdown (up to 32 KiB per agent). These instructions are sent to the selected model. Do not add credentials. Compatible app updates preserve them; clearing app data does not.</string>
     <string name="local_builtin_prompt_reset">Clear additions</string>
     <string name="local_builtin_prompt_applied">Instructions saved and reloaded. They apply to subsequent model requests.</string>
