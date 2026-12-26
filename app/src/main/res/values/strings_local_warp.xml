@@ -11,7 +11,10 @@
     <string name="local_warp_connecting">Checking WARP route</string>
     <string name="local_warp_connected">WARP connected — route verified</string>
     <string name="local_warp_rotating">Testing replacement endpoints</string>
+    <string name="local_warp_waiting">Waiting before automatic recovery</string>
     <string name="local_warp_failed">Recovery failed or paused — review connection</string>
+    <string name="local_warp_auto">Detect free quota or HTTP 429 and rotate WARP</string>
+    <string name="local_warp_auto_note">After a confirmed free quota or rate limit (HTTP 429) on a free DeepSeek model, rotates immediately to a different, unused public IP, probes it with a disposable session and sends “Continue.” in the affected chat. Context, compaction, model and content errors are ignored. Rotations keep a 3-second cooldown, deduplicate events, pause after five rotations in 30 minutes, rotate once more (after the cooldown) when the probe reports a limit, and retry a failed rotation or probe after 3 minutes (up to 3 times). Existing connections switch to the new route at once; other chats may be affected. A different IP may not restore provider availability.</string>
     <string name="local_warp_priority">When WARP is enabled, its local proxy takes priority over the manual proxy below. Configure it on the WARP page.</string>
     <string name="local_warp_terms_title">Set up WARP profile</string>
     <string name="local_warp_terms_note">This creates a Cloudflare WARP account using the unofficial wgcf client, as instalar-termux does. Continuing accepts the Cloudflare application terms. Keys stay in private app storage. You can import your existing WARP WireGuard profile instead. No provider API key is needed for registration.</string>

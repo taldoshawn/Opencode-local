@@ -11,7 +11,10 @@
     <string name="local_warp_connecting">Verificando rota WARP</string>
     <string name="local_warp_connected">WARP verificado pelo motor</string>
     <string name="local_warp_rotating">Testando novos endpoints</string>
+    <string name="local_warp_waiting">Aguardando recuperação automática</string>
     <string name="local_warp_failed">Rota WARP não confirmada. Confira a rede ou reconecte.</string>
+    <string name="local_warp_auto">Detectar cota gratuita ou HTTP 429 e rotacionar WARP</string>
+    <string name="local_warp_auto_note">Após erro confirmado de cota gratuita ou limite de requisições (HTTP 429) em modelo DeepSeek gratuito, troca na hora para outro IP público diferente e ainda não usado, sonda a rota com uma sessão descartável e envia “Continue.” no chat afetado. Erros de contexto, compactação, modelo e conteúdo são ignorados. As rotações mantêm intervalo mínimo de 3 segundos, evitam eventos duplicados, pausam após cinco rotações em 30 minutos, rotacionam mais uma vez (após o intervalo) quando a sonda indica limite e repetem rotação ou sonda falha após 3 minutos (até 3 vezes). As conexões existentes passam para a nova rota na hora; outros chats podem ser afetados. Outro IP pode não restabelecer a disponibilidade do provedor.</string>
     <string name="local_warp_priority">Com WARP ativado, seu proxy local tem prioridade sobre o proxy manual abaixo. Configure-o na página WARP.</string>
     <string name="local_warp_terms_title">Configurar perfil WARP</string>
     <string name="local_warp_terms_note">Esta ação cria uma conta Cloudflare WARP pelo cliente não oficial wgcf, como faz o instalar-termux. Continuar aceita os termos do aplicativo Cloudflare. As chaves ficam no armazenamento privado do app. Você também pode importar seu perfil WireGuard WARP existente. O cadastro não exige chave de API do provedor de IA.</string>
