@@ -151,6 +151,10 @@ class PromptOutbox(
         /** Claims the blocking foreground work key to background ahead of a steer, once. */
         val takeBackgroundKey: () -> String? = { null },
         val networkOperation: NetworkRetry.ManualOperation = NetworkRetry.ManualOperation(),
+        /** The session the lane uses now, including one created during this delivery. */
+        val currentCreatedSessionID: () -> String? = { createdSessionID },
+        /** The session this delivery created, if any, for a failed send to report. */
+        val currentCreatedSession: () -> OpenCodeSession? = { null },
     )
 
     /**
@@ -231,8 +235,10 @@ class PromptOutbox(
 
     /** Persistence is best effort: a disk failure is logged and never takes a send or the process down. */
     private fun persist(what: String, block: () -> Unit) {
-        runCatching(block).onFailure {
-            AppLog.send.error { "Couldn’t $what: ${it::class.java.simpleName}" }
+        try {
+            block()
+        } catch (failure: Exception) {
+            AppLog.send.error { "Couldn’t $what: ${failure::class.java.simpleName}" }
         }
     }
 
@@ -371,8 +377,7 @@ class PromptOutbox(
             )
             claimWorker(key) to snapshot
         }
-        runCatching { persisted?.record() }
-            .onFailure { AppLog.send.error { "Couldn’t persist queued send: ${it::class.java.simpleName}" } }
+        persist("persist queued send") { persisted?.record() }
         if (start != null) scope.launch(DependencyValues.current.asContextElement()) { run(start) }
         return stream
     }
@@ -648,6 +653,10 @@ class PromptOutbox(
                     created = { session -> created(session, key) },
                     takeBackgroundKey = { takeBackgroundKey(id, generation) },
                     networkOperation = item.networkOperation,
+                    currentCreatedSessionID = {
+                        synchronized(lock) { storage.lanes[key]?.createdSessionID } ?: lane.first
+                    },
+                    currentCreatedSession = { synchronized(lock) { storage.lanes[key]?.createdSession } },
                 )
                 val outcome = try {
                     item.job.deliver(handle)
@@ -658,27 +667,43 @@ class PromptOutbox(
                         "Send $id failed unexpectedly: ${failure::class.java.simpleName}" +
                             (failure.message?.let { ": ${it.take(160)}" } ?: "")
                     }
-                    val message = runCatching { localized(R.string.composer_send_failed) }
-                        .getOrDefault("Couldn’t send message")
-                    DeliveryOutcome.Failed(null, null, OpenCodeClientError(message))
+                    val message = try {
+                        localized(R.string.composer_send_failed)
+                    } catch (failure: Exception) {
+                        "Couldn’t send message"
+                    }
+                    DeliveryOutcome.Failed(
+                        handle.currentCreatedSessionID(),
+                        handle.currentCreatedSession(),
+                        OpenCodeClientError(message),
+                    )
                 }
                 finish(id, generation, key, outcome)
             }
         } catch (cancelled: CancellationException) {
+            synchronized(lock) { releaseWorker(key) }
             throw cancelled
         } catch (failure: Throwable) {
             AppLog.send.error {
                 "Outbox lane $key stopped unexpectedly: ${failure::class.java.simpleName}" +
                     (failure.message?.let { ": ${it.take(160)}" } ?: "")
             }
-            synchronized(lock) {
-                storage.lanes[key]?.let { lane ->
-                    if (lane.items.firstOrNull()?.phase != Phase.Posting) lane.isWorking = false
-                }
-            }
+            synchronized(lock) { releaseWorker(key) }
         } finally {
             endBackgroundWork?.invoke()
         }
+    }
+
+    /** Puts a lane whose worker stopped unexpectedly back in a runnable state. */
+    private fun releaseWorker(key: String) {
+        val lane = storage.lanes[key] ?: return
+        lane.isWorking = false
+        val head = lane.items.firstOrNull()
+        if (head != null && (head.phase == Phase.Posting || head.phase == Phase.Retrying)) {
+            head.sleeper?.cancel()
+            lane.items[0] = head.copy(phase = Phase.Waiting, sleeper = null)
+        }
+        prune(key)
     }
 
     private fun finish(id: String, generation: Int, key: String, outcome: DeliveryOutcome) {
@@ -746,10 +771,8 @@ class PromptOutbox(
             observers = storage.observers.remove(id)?.values?.toList().orEmpty()
             unused = item.backgroundKey
         }
-        runCatching { settledPersistence?.settlePrompts(setOf(id)) }
-            .onFailure { AppLog.send.error { "Couldn’t settle persisted send: ${it::class.java.simpleName}" } }
-        runCatching { heldSnapshot?.record() }
-            .onFailure { AppLog.send.error { "Couldn’t persist held send: ${it::class.java.simpleName}" } }
+        persist("settle persisted send") { settledPersistence?.settlePrompts(setOf(id)) }
+        persist("persist held send") { heldSnapshot?.record() }
         val settled = status ?: return
         for (observer in observers) {
             unused?.let { observer.trySend(Status.BackgroundUnused(it)) }

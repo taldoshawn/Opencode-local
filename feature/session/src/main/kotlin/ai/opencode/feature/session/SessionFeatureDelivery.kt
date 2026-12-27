@@ -409,15 +409,23 @@ internal fun SessionFeature.Companion.deliveryJob(
                         "Send ${pending?.messageID ?: "?"} failed unexpectedly: ${failure::class.java.simpleName}" +
                             (failure.message?.let { ": ${it.take(160)}" } ?: "")
                     }
-                    val error = OpenCodeClientError(localized(ai.opencode.feature.composer.R.string.composer_send_failed))
+                    val message = try {
+                        localized(ai.opencode.feature.composer.R.string.composer_send_failed)
+                    } catch (failure: Exception) {
+                        "Couldn’t send message"
+                    }
+                    val error = OpenCodeClientError(message)
+                    // The session may have been created by this very delivery; read the lane's current one.
+                    val sessionID = handle.currentCreatedSessionID() ?: handle.createdSessionID
+                    val created = handle.currentCreatedSession()
                     if (pending != null) {
-                        runCatching {
-                            undeliveredPrompts.keep(pending, error.message, server.persistenceID, handle.createdSessionID)
-                        }.onFailure {
-                            AppLog.send.error { "Couldn’t record the undelivered send: ${it::class.java.simpleName}" }
+                        try {
+                            undeliveredPrompts.keep(pending, error.message, server.persistenceID, sessionID)
+                        } catch (failure: Exception) {
+                            AppLog.send.error { "Couldn’t record the undelivered send: ${failure::class.java.simpleName}" }
                         }
                     }
-                    DeliveryOutcome.Failed(handle.createdSessionID, null, error)
+                    DeliveryOutcome.Failed(sessionID, created, error)
                 }
             }
         }
