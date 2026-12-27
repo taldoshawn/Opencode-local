@@ -297,7 +297,16 @@ internal fun SessionFeature.Companion.deliveryJob(
                 return failed(sessionID, created, OpenCodeClientError(localized(R.string.lab_memory_failed)))
             }
             val request = first.page
-            val page: OpenCodePageContext? = if (request != null) pageReader.read(request) else null
+            val page: OpenCodePageContext? = if (request != null) {
+                try {
+                    pageReader.read(request)
+                } catch (cancellation: CancellationException) {
+                    throw cancellation
+                } catch (failure: Exception) {
+                    log.info { "$sendID couldn’t read the page context: ${failure::class.java.simpleName}" }
+                    null
+                }
+            } else null
             var appliedModel = false
             while (true) {
                 // Each attempt posts the send as it stands now (Move to Queue, Send Now), unless it was
@@ -389,7 +398,36 @@ internal fun SessionFeature.Companion.deliveryJob(
     }
     return PromptOutbox.Job { handle ->
         NetworkRetry.manualOperation.withValue(handle.networkOperation) {
-            withRetryPolicy(RetryPolicy.once) { deliver(handle) }
+            withRetryPolicy(RetryPolicy.once) {
+                try {
+                    deliver(handle)
+                } catch (cancellation: CancellationException) {
+                    throw cancellation
+                } catch (failure: Throwable) {
+                    val pending = runCatching { handle.current() }.getOrNull()
+                    AppLog.send.error {
+                        "Send ${pending?.messageID ?: "?"} failed unexpectedly: ${failure::class.java.simpleName}" +
+                            (failure.message?.let { ": ${it.take(160)}" } ?: "")
+                    }
+                    val message = try {
+                        localized(ai.opencode.feature.composer.R.string.composer_send_failed)
+                    } catch (failure: Exception) {
+                        "Couldn’t send message"
+                    }
+                    val error = OpenCodeClientError(message)
+                    // The session may have been created by this very delivery; read the lane's current one.
+                    val sessionID = handle.currentCreatedSessionID() ?: handle.createdSessionID
+                    val created = handle.currentCreatedSession()
+                    if (pending != null) {
+                        try {
+                            undeliveredPrompts.keep(pending, error.message, server.persistenceID, sessionID)
+                        } catch (failure: Exception) {
+                            AppLog.send.error { "Couldn’t record the undelivered send: ${failure::class.java.simpleName}" }
+                        }
+                    }
+                    DeliveryOutcome.Failed(sessionID, created, error)
+                }
+            }
         }
     }
 }

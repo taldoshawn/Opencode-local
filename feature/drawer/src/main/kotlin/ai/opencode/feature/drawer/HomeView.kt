@@ -297,10 +297,11 @@ private fun HomeFloatingCallWindow(store: StoreOf<HomeFeature.State, HomeFeature
 internal fun rememberHomeCall(store: StoreOf<HomeFeature.State, HomeFeature.Action>): VoiceStoreOf? {
     val present by store.observe { it.sessionDetail?.voice != null }
     if (!present) return null
+    val current = store.state.sessionDetail?.voice ?: return null
     return remember(store) {
-        var last: VoiceFeature.State? = null
+        var last: VoiceFeature.State = current
         store.scope<HomeFeature.State, HomeFeature.Action, VoiceFeature.State, VoiceFeature.Action>(
-            state = { home -> (home.sessionDetail?.voice ?: last ?: error("rememberHomeCall read before the call appeared")).also { last = it } },
+            state = { home -> (home.sessionDetail?.voice ?: last).also { last = it } },
             action = { HomeFeature.Action.detail(SessionFeature.Action.voicePresented(it)) },
         )
     }
