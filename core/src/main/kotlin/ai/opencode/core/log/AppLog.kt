@@ -39,7 +39,11 @@ class AppLog private constructor(val category: String, subsystem: String = SUBSY
             Trace.beginSection("oc:" + text.substringBefore(' ').take(117))
             Trace.endSection()
         }
-        if (recorded) Ring.append("${DateTimeFormatter.ISO_INSTANT.format(Instant.now())} $level $category: $text")
+        if (recorded) {
+            val line = "${DateTimeFormatter.ISO_INSTANT.format(Instant.now())} $level $category: $text"
+            Ring.append(line)
+            LogStore.append(line)
+        }
     }
 
     companion object {
@@ -60,6 +64,11 @@ class AppLog private constructor(val category: String, subsystem: String = SUBSY
 
         /** Recent lines from this process (not `opencode.perf`), oldest first. */
         fun recentLines(since: Instant): List<String> = Ring.since(since)
+
+        /** Records an uncaught exception with the tail of the in-memory log; called from the crash handler. */
+        fun recordCrash(thread: Thread, error: Throwable) {
+            LogStore.recordCrash(thread, error, Ring.recent(400))
+        }
     }
 
     private object Ring {
@@ -73,6 +82,10 @@ class AppLog private constructor(val category: String, subsystem: String = SUBSY
 
         fun since(date: Instant): List<String> = synchronized(lines) {
             lines.filter { !it.first.isBefore(date) }.map { it.second }
+        }
+
+        fun recent(count: Int): List<String> = synchronized(lines) {
+            lines.drop(maxOf(0, lines.size - count)).map { it.second }
         }
     }
 }

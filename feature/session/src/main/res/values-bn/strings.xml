@@ -84,6 +84,8 @@
     <string name="session_export">রপ্তানি</string>
     <string name="session_export_markdown">Markdown</string>
     <string name="session_export_json">JSON</string>
+    <string name="session_export_log">অ্যাপ লগ রপ্তানি করুন</string>
+    <string name="session_export_log_failed">অ্যাপ লগ রপ্তানি করা যায়নি</string>
     <string name="session_sheet_model">মডেল</string>
     <string name="session_sheet_context">প্রসঙ্গ</string>
     <string name="session_sheet_unknown_description">অজানা</string>

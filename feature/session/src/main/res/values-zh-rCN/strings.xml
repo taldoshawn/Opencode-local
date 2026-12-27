@@ -84,6 +84,8 @@
     <string name="session_export">导出</string>
     <string name="session_export_markdown">Markdown</string>
     <string name="session_export_json">JSON</string>
+    <string name="session_export_log">导出应用日志</string>
+    <string name="session_export_log_failed">无法导出应用日志</string>
     <string name="session_sheet_model">模型</string>
     <string name="session_sheet_context">上下文</string>
     <string name="session_sheet_unknown_description">未知</string>

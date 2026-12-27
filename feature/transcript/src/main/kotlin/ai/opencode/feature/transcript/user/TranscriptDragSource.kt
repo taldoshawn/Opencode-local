@@ -418,8 +418,14 @@ private class TranscriptDragSourceNode(
             startDragAndDropTransfer(DragAndDropTransferData(clip, flags = flags), size.toSize()) {
                 // The surface over its fill, in its rounded shape.
                 val outline = shape.createOutline(size, layoutDirection, this)
-                val path = Path().apply { addOutline(outline) }
-                clipPath(path) {
+                // Path.addOutline needs Android 11; on Android 10 draw the lifted surface unclipped.
+                val path = if (android.os.Build.VERSION.SDK_INT >= 30) Path().apply { addOutline(outline) } else null
+                if (path != null) {
+                    clipPath(path) {
+                        drawRect(shadowFill)
+                        recorded?.let { drawLayer(it) }
+                    }
+                } else {
                     drawRect(shadowFill)
                     recorded?.let { drawLayer(it) }
                 }

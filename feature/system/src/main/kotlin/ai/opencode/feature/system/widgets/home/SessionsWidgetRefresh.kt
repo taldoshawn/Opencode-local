@@ -9,6 +9,7 @@ import ai.opencode.server.OpenCodeClient
 import ai.opencode.server.OpenCodeServer
 import ai.opencode.server.ServerSharedKeys
 import android.content.Context
+import android.os.Build
 import androidx.glance.appwidget.updateAll
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ProcessLifecycleOwner
@@ -41,10 +42,11 @@ internal object SessionsRefresh {
 
     /** The header's refresh, with no network constraint so a failure shows. */
     fun now(context: Context) {
-        val request = OneTimeWorkRequestBuilder<SessionsRefreshWorker>()
-            .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
-            .build()
-        WorkManager.getInstance(context).enqueueUniqueWork(NOW, ExistingWorkPolicy.REPLACE, request)
+        val builder = OneTimeWorkRequestBuilder<SessionsRefreshWorker>()
+        // Before Android 12 an expedited worker runs as a foreground service and fails without
+        // ForegroundInfo; let it run as a normal one-time job there.
+        if (Build.VERSION.SDK_INT >= 31) builder.setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
+        WorkManager.getInstance(context).enqueueUniqueWork(NOW, ExistingWorkPolicy.REPLACE, builder.build())
     }
 
     /** Draws once more when the newest "working" row goes stale, since a widget can't tick. */

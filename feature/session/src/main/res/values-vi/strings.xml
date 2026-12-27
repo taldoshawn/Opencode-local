@@ -84,6 +84,8 @@
     <string name="session_export">Xuất</string>
     <string name="session_export_markdown">Markdown</string>
     <string name="session_export_json">JSON</string>
+    <string name="session_export_log">Xuất nhật ký ứng dụng</string>
+    <string name="session_export_log_failed">Không thể xuất nhật ký ứng dụng</string>
     <string name="session_sheet_model">Mô hình</string>
     <string name="session_sheet_context">Ngữ cảnh</string>
     <string name="session_sheet_unknown_description">Không rõ</string>

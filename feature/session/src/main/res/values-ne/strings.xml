@@ -84,6 +84,8 @@
     <string name="session_export">निर्यात गर्नुहोस्</string>
     <string name="session_export_markdown">Markdown</string>
     <string name="session_export_json">JSON</string>
+    <string name="session_export_log">एप लग निर्यात गर्नुहोस्</string>
+    <string name="session_export_log_failed">एप लग निर्यात गर्न सकिएन</string>
     <string name="session_sheet_model">मोडेल</string>
     <string name="session_sheet_context">सन्दर्भ</string>
     <string name="session_sheet_unknown_description">अज्ञात</string>

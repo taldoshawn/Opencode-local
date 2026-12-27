@@ -4,6 +4,11 @@ import ai.opencode.core.dependencies.DependencyKey
 import ai.opencode.server.DiagnosticsInstrumentation.recordingDiagnostics
 import okhttp3.Dispatcher
 import okhttp3.OkHttpClient
+import java.io.IOException
+import java.net.Proxy
+import java.net.ProxySelector
+import java.net.SocketAddress
+import java.net.URI
 import java.util.concurrent.TimeUnit
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
@@ -68,7 +73,7 @@ class OpenCodeTransport private constructor(
             // OkHttp caps calls per host at 5 by default; the event stream and a `/wait` long poll
             // hold two, and family fan-out needs more.
             val dispatcher = Dispatcher().apply { maxRequestsPerHost = maxRequests }
-            val base = OkHttpClient.Builder().dispatcher(dispatcher).apply {
+            val base = OkHttpClient.Builder().dispatcher(dispatcher).proxySelector(LoopbackDirectProxySelector).apply {
                 // Before connecting, and again for every redirect hop.
                 if (guard != null) addInterceptor(guard).addNetworkInterceptor(guard)
             }.build()
@@ -111,6 +116,19 @@ class OpenCodeTransport private constructor(
                 media = live.media.blocked(),
             )
         }
+    }
+}
+
+/** Loopback never takes the device's HTTP proxy; everything else keeps the system selector. */
+private object LoopbackDirectProxySelector : ProxySelector() {
+    private fun delegate(): ProxySelector? = runCatching { ProxySelector.getDefault() }.getOrNull()
+    override fun select(uri: URI): List<Proxy> {
+        val host = uri.host?.lowercase()
+        if (host == "localhost" || host == "127.0.0.1" || host == "::1" || host == "[::1]") return listOf(Proxy.NO_PROXY)
+        return delegate()?.select(uri) ?: listOf(Proxy.NO_PROXY)
+    }
+    override fun connectFailed(uri: URI, sa: SocketAddress, ioe: IOException) {
+        delegate()?.connectFailed(uri, sa, ioe)
     }
 }
 

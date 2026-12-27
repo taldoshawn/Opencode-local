@@ -84,6 +84,8 @@
     <string name="session_export">Exportă</string>
     <string name="session_export_markdown">Markdown</string>
     <string name="session_export_json">JSON</string>
+    <string name="session_export_log">Exportă jurnalul aplicației</string>
+    <string name="session_export_log_failed">Nu s-a putut exporta jurnalul aplicației</string>
     <string name="session_sheet_model">Model</string>
     <string name="session_sheet_context">Context</string>
     <string name="session_sheet_unknown_description">Necunoscut</string>

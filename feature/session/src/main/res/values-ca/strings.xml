@@ -84,6 +84,8 @@
     <string name="session_export">Exporta</string>
     <string name="session_export_markdown">Markdown</string>
     <string name="session_export_json">JSON</string>
+    <string name="session_export_log">Exporta el registre de l’aplicació</string>
+    <string name="session_export_log_failed">No s’ha pogut exportar el registre de l’aplicació</string>
     <string name="session_sheet_model">Model</string>
     <string name="session_sheet_context">Context</string>
     <string name="session_sheet_unknown_description">Desconegut</string>

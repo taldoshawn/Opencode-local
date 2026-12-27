@@ -709,14 +709,12 @@ try:
                 assert system.count('ANDROID_COORDINATOR_SUPPLEMENT_123') == 1, r['model']
             print('COORDINATOR_CHILD_INSTRUCTIONS_OK', flush=True)
             assert rendered.count('FIXTURE_INDEPENDENT_FINDING') >= 2
-            assert 'Memory critical' in batch[0]
-            assert all('working in the background' in batch[i] for i in [1, 3])
-            assert all('Mobile subagent limit reached' in batch[i] for i in [2, 4])
+            assert all('working in the background' in batch[i] for i in range(5))
             assert {request['model'] for request in child_requests
                     if 'Expected value was removed.' in str(request['messages'])} == {'audit', 'chat'}
             assert all('android-programmer:' not in str(tool) for request in requests
                        for tool in request.get('tools', []) if tool['function']['name'] == 'subagent')
-            print('COORDINATOR two read-only child models, third refused, two reports delivered')
+            print('COORDINATOR five read-only child sessions admitted, reports delivered')
         child_tools = {
             tool.get('function', {}).get('name')
             for request in child_requests for tool in request.get('tools', [])

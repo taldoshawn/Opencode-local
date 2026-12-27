@@ -658,6 +658,7 @@ private fun SessionAttachmentMenu(
         host.focusComposer()
     }
     var showsCamera by remember { mutableStateOf(false) }
+    val context = LocalContext.current
     val pasteboard = remember { dependency(ai.opencode.core.dependencies.PasteboardClient) }
     var opened by remember { mutableIntStateOf(0) }
     var tapped by remember { mutableIntStateOf(0) }
@@ -748,6 +749,7 @@ private fun SessionAttachmentMenu(
                     ComposerPickers.photosIntent(
                         maxItems = AttachmentPickerButton.MAX_PHOTO_SELECTION,
                         includesVideos = store.state.supportsFileUploads,
+                        context = context,
                     ),
                 )
             }

@@ -84,6 +84,8 @@
     <string name="session_export">Արտահանում</string>
     <string name="session_export_markdown">Markdown</string>
     <string name="session_export_json">JSON</string>
+    <string name="session_export_log">Արտահանել հավելվածի մատյանը</string>
+    <string name="session_export_log_failed">Չհաջողվեց արտահանել հավելվածի մատյանը</string>
     <string name="session_sheet_model">Մոդել</string>
     <string name="session_sheet_context">Համատեքստ</string>
     <string name="session_sheet_unknown_description">Անհայտ</string>

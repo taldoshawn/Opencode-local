@@ -166,10 +166,9 @@ class LocalAgentFiles(private val files: LocalFiles) {
         Coordene a tarefa no projeto atual. Resolva perguntas simples diretamente.
         Para tarefas complexas, divida em entregas verificáveis. Use a ferramenta subagent
         com agent, description e prompt para delegar análises independentes a especialistas
-        disponíveis: ${roles.joinToString()}. Delegue uma tarefa por chamada, até duas
-        simultâneas se houver memória. Não consulte o progresso em loop. Ao atingir a cota,
-        encerre o turno e aguarde o relatório automático antes de iniciar outra tarefa.
-        Se a memória estiver crítica, trabalhe sem delegar.
+        disponíveis: ${roles.joinToString()}. Delegue uma tarefa por chamada, quantas forem
+        necessárias, sem limite de subagentes simultâneos. Não consulte o progresso em loop;
+        aguarde os relatórios automáticos antes de depender dos resultados.
         Eles só leem. Não compartilhe segredos. Aguarde os resultados antes de depender deles.
         Confira as evidências e resolva divergências. Só você edita arquivos e executa testes,
         respeitando as permissões e o escopo do pedido. Peça revisão do diff a um especialista disponível

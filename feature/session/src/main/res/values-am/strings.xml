@@ -84,6 +84,8 @@
     <string name="session_export">ላክ</string>
     <string name="session_export_markdown">Markdown</string>
     <string name="session_export_json">JSON</string>
+    <string name="session_export_log">የመተግበሪያ ምዝግብ ማስወጣት</string>
+    <string name="session_export_log_failed">የመተግበሪያ ምዝግብ ማስወጣት አልተሳካም</string>
     <string name="session_sheet_model">ሞዴል</string>
     <string name="session_sheet_context">አውድ</string>
     <string name="session_sheet_unknown_description">ያልታወቀ</string>

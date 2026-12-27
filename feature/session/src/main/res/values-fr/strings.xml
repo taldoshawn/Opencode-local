@@ -84,6 +84,8 @@
     <string name="session_export">Exporter</string>
     <string name="session_export_markdown">Markdown</string>
     <string name="session_export_json">JSON</string>
+    <string name="session_export_log">Exporter le journal de l’application</string>
+    <string name="session_export_log_failed">Impossible d’exporter le journal de l’application</string>
     <string name="session_sheet_model">Modèle</string>
     <string name="session_sheet_context">Contexte</string>
     <string name="session_sheet_unknown_description">Inconnu</string>

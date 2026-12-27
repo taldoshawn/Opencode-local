@@ -84,6 +84,8 @@
     <string name="session_export">Dışa aktar</string>
     <string name="session_export_markdown">Markdown</string>
     <string name="session_export_json">JSON</string>
+    <string name="session_export_log">Uygulama günlüğünü dışa aktar</string>
+    <string name="session_export_log_failed">Uygulama günlüğü dışa aktarılamadı</string>
     <string name="session_sheet_model">Model</string>
     <string name="session_sheet_context">Bağlam</string>
     <string name="session_sheet_unknown_description">Bilinmiyor</string>

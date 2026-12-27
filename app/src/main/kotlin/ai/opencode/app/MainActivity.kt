@@ -294,7 +294,9 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             try {
                 dependency(LocalWarpManager).enable()
-                dependency(LocalEngineClient).restartNetwork()
+                val client = dependency(LocalEngineClient)
+                val server = client.restartNetwork()
+                store.send(AppFeature.Action.LocalEngineReady(server?.let { Result.success(it) } ?: runCatching { client.start() }))
             } catch (cancel: kotlinx.coroutines.CancellationException) {
                 throw cancel
             } catch (_: Exception) {

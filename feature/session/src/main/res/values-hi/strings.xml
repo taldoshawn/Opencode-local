@@ -84,6 +84,8 @@
     <string name="session_export">निर्यात करें</string>
     <string name="session_export_markdown">Markdown</string>
     <string name="session_export_json">JSON</string>
+    <string name="session_export_log">ऐप लॉग एक्सपोर्ट करें</string>
+    <string name="session_export_log_failed">ऐप लॉग एक्सपोर्ट नहीं किया जा सका</string>
     <string name="session_sheet_model">मॉडल</string>
     <string name="session_sheet_context">कॉन्टेक्स्ट</string>
     <string name="session_sheet_unknown_description">अज्ञात</string>

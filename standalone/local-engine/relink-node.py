@@ -65,26 +65,13 @@ import.meta.require=__ocCreateRequire(import.meta.url);
 const __ocAssetPath=(name)=>__ocFileURLToPath(new URL("./extracted/"+name,import.meta.url));
 import {codexStep as ocCodex, stopCodex as ocStop} from "./adapters/codex.mjs"
 import {guide as ocGuide, refused as ocRefused, localAccessEvents as ocEvents} from "./adapters/guide.mjs"
-import {ToolGate as OcToolGate, resourceBudget as ocBudget} from "./adapters/effort.mjs"
+import {ToolGate as OcToolGate} from "./adapters/effort.mjs"
 import {scopeDirectory as ocCwd, scoped as ocScope, workspaceRefusal as ocPolicy} from "./adapters/workspace-policy.mjs"
 import {projectRequest as ocProject} from "./adapters/project-hub.mjs"
 import {searchText as ocSearch,rankedText as ocRanked} from "./adapters/large-text.mjs"
 import {watchWarp as ocWatch,routeEngineFetch as ocRoute} from "./adapters/warp-health.mjs"
 '''
 replace('request:!stepLimitReached&&!loaded.session.parentID&&(process.env.OC_ANDROID_MANAGED==="1"||process.env.OC_RESOURCE_LEVEL_FILE)?guide2(prepared.request):prepared.request,options:prepared.options', 'request:ocScope(!stepLimitReached&&(process.env.OC_ANDROID_MANAGED==="1"||process.env.OC_RESOURCE_LEVEL_FILE)?ocGuide(prepared.request,loaded.agent.id===(process.env.OC_CODEX_AGENT||"codex")):prepared.request,()=>activeCwd===undefined ? (loaded.session.location?.workspaceID==null ? loaded.session.location?.directory : undefined) : (activeCwd.environment.local ? activeCwd.absolute : undefined)),options:prepared.options')
-# Serialize only admission, never the lifetime of a background session.
-prelude += 'let ocAdmission;\n'
-replace('let override=input.model===void 0?void 0:yield*resolveModel(input.model);if(existing!==void 0)', '''
-return yield*(ocAdmission??=makeUnsafe5(1)).withPermit(gen3(function*(){
-if(process.env.OC_ANDROID_MANAGED==="1"||process.env.OC_RESOURCE_LEVEL_FILE){
- const profile=ocBudget().id;
- const capacity=profile==="critical"?0:profile==="economy"?1:2;
- const children=(yield*jobs.runningBackground).filter(job=>job.kind==="subagent");
- if(!capacity||children.length>=capacity&&!children.some(job=>job.childSessionID===existing?.id))
-   return yield*new ToolFailure({message:capacity?"Mobile subagent limit reached. Wait for a background result. Do not poll.":"Memory critical. Continue without delegating."});
-}
-let override=input.model===void 0?void 0:yield*resolveModel(input.model);if(existing!==void 0)''')
-replace('backgroundResult2(child.id)}).pipe(map9(', 'backgroundResult2(child.id)}))}).pipe(map9(')
 replace('new ToolGate(input.prepared.request.tools)', 'new OcToolGate(input.prepared.request.tools)')
 replace('localAccessEvents(input.prepared.request)', 'ocEvents(input.prepared.request)')
 replace('providerStream=(localEvents?fromIterable4(localEvents):llm.stream(input.prepared.request,input.prepared.options))', '''cxMode=input.agent===(process.env.OC_CODEX_AGENT||"codex") && process.env.OC_ANDROID_MANAGED==="1",

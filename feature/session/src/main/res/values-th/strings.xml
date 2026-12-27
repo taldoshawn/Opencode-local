@@ -84,6 +84,8 @@
     <string name="session_export">ส่งออก</string>
     <string name="session_export_markdown">Markdown</string>
     <string name="session_export_json">JSON</string>
+    <string name="session_export_log">ส่งออกบันทึกของแอป</string>
+    <string name="session_export_log_failed">ไม่สามารถส่งออกบันทึกของแอปได้</string>
     <string name="session_sheet_model">โมเดล</string>
     <string name="session_sheet_context">บริบท</string>
     <string name="session_sheet_unknown_description">ไม่ทราบ</string>

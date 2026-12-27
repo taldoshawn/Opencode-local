@@ -84,6 +84,8 @@
     <string name="session_export">İxrac et</string>
     <string name="session_export_markdown">Markdown</string>
     <string name="session_export_json">JSON</string>
+    <string name="session_export_log">Tətbiq jurnalını ixrac et</string>
+    <string name="session_export_log_failed">Tətbiq jurnalını ixrac etmək alınmadı</string>
     <string name="session_sheet_model">Model</string>
     <string name="session_sheet_context">Kontekst</string>
     <string name="session_sheet_unknown_description">Naməlum</string>

@@ -84,6 +84,8 @@
     <string name="session_export">Izvoz</string>
     <string name="session_export_markdown">Markdown</string>
     <string name="session_export_json">JSON</string>
+    <string name="session_export_log">Izvezi dnevnik aplikacije</string>
+    <string name="session_export_log_failed">Dnevnik aplikacije nije moguće izvesti</string>
     <string name="session_sheet_model">Model</string>
     <string name="session_sheet_context">Kontekst</string>
     <string name="session_sheet_unknown_description">Nepoznato</string>

@@ -84,6 +84,8 @@
     <string name="session_export">ཕྱིར་བཙོང</string>
     <string name="session_export_markdown">Markdown</string>
     <string name="session_export_json">JSON</string>
+    <string name="session_export_log">ཨེཔ་གི་དྲན་ཐོ་ཕྱིར་འདྲེན་འབད</string>
+    <string name="session_export_log_failed">ཨེཔ་གི་དྲན་ཐོ་ཕྱིར་འདྲེན་འབད་མ་ཚུགས</string>
     <string name="session_sheet_model">དཔེ་ཚད།</string>
     <string name="session_sheet_context">སྐབས་དོན།</string>
     <string name="session_sheet_unknown_description">མ་ཤེསཔ་</string>

@@ -22,6 +22,7 @@ import ai.opencode.core.ui.OpenCodeIconButton
 import ai.opencode.core.ui.OpenCodeIconButtonStyle
 import ai.opencode.core.ui.OpenCodeIconSize
 import ai.opencode.core.ui.OpenCodeTheme
+import ai.opencode.core.log.AppLog
 import ai.opencode.core.ui.SFSymbol
 import ai.opencode.core.ui.accessibilityFocusRequest
 import ai.opencode.core.ui.accessibilityFocusTarget
@@ -73,6 +74,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -83,6 +85,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalWindowInfo
@@ -97,6 +100,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.PopupProperties
+import android.widget.Toast
+import kotlinx.coroutines.launch
 import kotlin.math.max
 
 // The header row (drawer or Back, the title capsule, Back to main session and the … session menu),
@@ -516,6 +521,8 @@ private fun SessionMenu(
 ) {
     val developerMode by remember { shared(SharedKeys.developerMode) }.flow.collectAsState()
     var exportOpen by remember(expanded) { mutableStateOf(false) }
+    val context = LocalContext.current
+    val exportScope = rememberCoroutineScope()
     fun menu(action: SessionSheetFeature.Action) = send(Action.SessionMenu(action))
     // No title heading: the header already shows it; exports still name the file by it.
     // Not focusable: the composer keeps the keyboard while the menu is open. A focusable popup took
@@ -600,6 +607,15 @@ private fun SessionMenu(
                 onClick = { menu(SessionSheetFeature.Action.ExportTapped(OpenCodeExportFormat.Json, title)) },
                 contentPadding = PaddingWithIndent,
             )
+        }
+        MenuItem(stringResource(R.string.session_export_log), SFSymbol.DocText, Modifier.testTag("session-menu-export-log")) {
+            onDismiss()
+            exportScope.launch {
+                runCatching { LogExport.share(context) }.onFailure { error ->
+                    AppLog.app.error { "App log export failed: ${error.javaClass.simpleName}" }
+                    Toast.makeText(context, R.string.session_export_log_failed, Toast.LENGTH_SHORT).show()
+                }
+            }
         }
         MenuItem(stringResource(R.string.session_media_title), SFSymbol.PhotoOnRectangle, Modifier.testTag("session-menu-media")) {
             send(Action.SessionMediaTapped)

@@ -24,8 +24,10 @@ import kotlin.time.Duration.Companion.seconds
  * server, so its own address list must include one of ours.
  */
 internal suspend fun requestHealth(server: OpenCodeServer) {
+    // The bundled 32-bit Node engine can pause for seconds on GC or a plugin callback.
+    val timeout = if (server.persistenceID == "opencode-standalone-local-v1") 20.seconds else ServerLinkStore.probeTimeout
     val info = request<ServerInfoPayload>(
-        "/api/info", timeout = ServerLinkStore.probeTimeout, retry = RetryPolicy.once,
+        "/api/info", timeout = timeout, retry = RetryPolicy.once,
         followsRedirects = false, isConnectionProbe = true, server = server,
     )
     if (!info.identifies(server)) throw OpenCodeClientError("A different OpenCode server answered at this address.")

@@ -84,6 +84,8 @@
     <string name="session_export">Содирот</string>
     <string name="session_export_markdown">Markdown</string>
     <string name="session_export_json">JSON</string>
+    <string name="session_export_log">Содироти гузориши барнома</string>
+    <string name="session_export_log_failed">Содироти гузориши барнома муяссар нашуд</string>
     <string name="session_sheet_model">Модел</string>
     <string name="session_sheet_context">Контекст</string>
     <string name="session_sheet_unknown_description">номаълум</string>
