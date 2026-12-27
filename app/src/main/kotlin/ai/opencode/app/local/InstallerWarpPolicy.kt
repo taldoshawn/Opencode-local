@@ -1,5 +1,6 @@
 package ai.opencode.app.local
 
+import ai.opencode.server.IpProbeSession
 import java.net.InetAddress
 import java.security.MessageDigest
 import java.security.SecureRandom
@@ -15,13 +16,15 @@ object InstallerWarpPolicy {
     const val MAX_ATTEMPTS = 50
     const val PROBE_MODEL = "opencode/deepseek-v4.1-flash-free"
     const val PROBE_TITLE = "IP probe"
-    const val PROBE_ID_PREFIX = "ses_probe"
+    const val PROBE_ID_PREFIX = IpProbeSession.PREFIX
     const val PROBE_PROMPT = "Reply with exactly the word: pong"
     const val LIMIT_ERROR = "provider.free-limit"
     const val LIMIT_FRESH_MS = 60_000L
     const val PROBE_DONE_MS = 5 * 60_000L
     const val LIMIT_RETRY_MS = 180_000L
     const val LIMIT_RETRIES = 3
+    /** Consecutive probe limits after which a run stops rotating and waits for the next retry. */
+    const val LIMIT_STOP_STREAK = 3
     const val COOLDOWN_MS = 3_000L
     const val PAUSE_AFTER_STREAK = 10
     const val PAUSE_MS = 180_000L
