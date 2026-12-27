@@ -25,7 +25,7 @@ class LocalEngineService : Service() {
     override fun onCreate() {
         super.onCreate()
         if (!dependency(LocalEngineClient).available) return
-        scope.launch { Toolbox.prepare(applicationContext) }
+        if (!bundledNodeWithoutToolbox()) scope.launch { Toolbox.prepare(applicationContext) }
         val manager = getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(NotificationChannel(CHANNEL, getString(R.string.app_local_engine_channel), NotificationManager.IMPORTANCE_LOW))
         val stop = PendingIntent.getService(this, 1, Intent(this, LocalEngineService::class.java).setAction(STOP), PendingIntent.FLAG_IMMUTABLE)
@@ -39,6 +39,12 @@ class LocalEngineService : Service() {
             .addAction(Notification.Action.Builder(null, getString(R.string.app_local_tools), tools).build())
             .addAction(Notification.Action.Builder(null, getString(R.string.app_local_engine_stop), stop).build()).build())
     }
+    private fun bundledNodeWithoutToolbox(): Boolean = runCatching {
+        val abi = localEngineAbi(ai.opencode.app.BuildConfig.STANDALONE_ABI, android.os.Process.is64Bit(), android.os.Build.SUPPORTED_ABIS) ?: return@runCatching false
+        val manifest = java.util.Properties().apply { assets.open("standalone/runtime-$abi.properties").use { load(it) } }
+        manifest.containsKey("libnode.so") && !java.io.File(applicationInfo.nativeLibraryDir, "liboct_launch.so").canExecute()
+    }.getOrDefault(false)
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (!dependency(LocalEngineClient).available) {
             stopSelf(startId)

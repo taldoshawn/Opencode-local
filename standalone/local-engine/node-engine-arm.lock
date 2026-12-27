@@ -1,0 +1,9 @@
+# Termux packages for the Node 24 ARM32 engine (Termux arch: arm, API 24+ bionic).
+# sha256 name path-in-termux-pool
+b1fdb34d34c795625f6d6d80760d2638f85933c27c6b67f6aa31dbd6906b83c8 nodejs-lts pool/main/n/nodejs-lts/nodejs-lts_24.24.0-1_arm.deb
+9ef587aa03aa07441a3508759cae89b0fe3aeb5f8c609c8d655b8c87a075eb10 openssl pool/main/o/openssl/openssl_1:4.1.1_arm.deb
+5d4e4dfea77402c0b3ee05b6cb4c73108bb69cc149e2d3a73d4ec6ee6919fd16 libc++ pool/main/libc/libc++/libc++_30_arm.deb
+0cd8ea9a4719da20e8ddeb05a3901c510880c56536ce7ea80b10609fb2933c7b libicu pool/main/libi/libicu/libicu_79.1_arm.deb
+0c4eb6a1530ecc1b6d7db602dd2b8ce09e1460487add26d035b53dcd961a0c5b libsqlite pool/main/libs/libsqlite/libsqlite_3.55.0_arm.deb
+6c9b77ed08a606c854ea73875f7fb8ae389f7752b49e2b473d589a418ce222d1 c-ares pool/main/c/c-ares/c-ares_1.34.9_arm.deb
+a04f6ce4f36749b49a7ee0432e6fe3f235bdde95ed53f6b9f86138d58fbdc816 zlib pool/main/z/zlib/zlib_1.4_arm.deb

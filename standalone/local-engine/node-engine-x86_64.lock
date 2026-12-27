@@ -1,0 +1,9 @@
+# Termux packages for the Node 24 x86_64 test engine (emulator API 29-32).
+# sha256 name path-in-termux-pool
+5ab4f9fc2fd971f2e9648c285c0b8399cd96e10bbfdd9efa61c5e6e35d6d1374 nodejs-lts pool/main/n/nodejs-lts/nodejs-lts_24.24.0-1_x86_64.deb
+df37942cf8c626a925392607e920c1ba4e2afd6ff7a38c9b601bbce30c4e240c openssl pool/main/o/openssl/openssl_1:4.1.1_x86_64.deb
+c9bcd9a8067a19c9c0e4893a72d314a2e37d6b67ce8dd05c67b9bbacad044b4f libc++ pool/main/libc/libc++/libc++_30_x86_64.deb
+541410d7b425ebde5d4027c86218081925b15dc1e5cffaa45449bdc4b2256251 libicu pool/main/libi/libicu/libicu_79.1_x86_64.deb
+442ae4df82e7777b04f04678de190a63dad8bed5ba8fde07bfa1cfdd55c419a9 libsqlite pool/main/libs/libsqlite/libsqlite_3.55.0_x86_64.deb
+ac96c37fcc9181d1a7095f60485457fe6c3d784a83b0e8e6e7af9b3bfceda237 c-ares pool/main/c/c-ares/c-ares_1.34.9_x86_64.deb
+55ab8f16e492d6ed03c2e2bf701af52cf54a313442dd7adedd3d6f3e3eba2e4f zlib pool/main/z/zlib/zlib_1.4_x86_64.deb

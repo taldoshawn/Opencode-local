@@ -5,6 +5,7 @@ import ai.opencode.core.log.AppLog
 import ai.opencode.server.OpenCodeServer
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -49,11 +50,27 @@ class LocalQuotaWatcher(
     private val warp: QuotaWarpRecovery,
     parent: CoroutineScope,
     private val allowed: () -> Boolean = { LocalNetworkSettings.warpEnabled() && LocalNetworkSettings.warpAuto() },
+    private val timing: Timing = Timing(),
 ) {
+    data class Timing(
+        val cooldownMs: Long = InstallerWarpPolicy.COOLDOWN_MS,
+        val maxRotations: Int = InstallerWarpPolicy.DEFAULT_ATTEMPTS,
+        val pauseAfterStreak: Int = InstallerWarpPolicy.PAUSE_AFTER_STREAK,
+        val pauseMs: Long = InstallerWarpPolicy.PAUSE_MS,
+        val probeDelayMs: Long = 800L,
+        val probeRetryDelayMs: Long = 700L,
+        val pollIntervalMs: Long = 500L,
+        val pollAttempts: Int = 80,
+        val retryDelayMs: Long = InstallerWarpPolicy.LIMIT_RETRY_MS,
+        val maxRetries: Int = InstallerWarpPolicy.LIMIT_RETRIES,
+        val confirmWindowMs: Long = 2_500L,
+        val confirmStepMs: Long = 120L,
+    )
     private data class Event(
         val type: String,
         val id: String,
         val created: Long,
+        val received: Long,
         val session: String,
         val errorType: String,
         val errorMessage: String,
@@ -161,6 +178,7 @@ class LocalQuotaWatcher(
             type = type,
             id = id,
             created = created,
+            received = System.currentTimeMillis(),
             session = session,
             errorType = errorType,
             errorMessage = message.take(16384),
@@ -182,7 +200,7 @@ class LocalQuotaWatcher(
         if (!InstallerWarpPolicy.recoverable(kind)) return
         if (blockedSession(event.session)) return
         val now = System.currentTimeMillis()
-        if (event.created > 0 && now - event.created > InstallerWarpPolicy.LIMIT_FRESH_MS) return
+        if (event.created > 0 && event.received - event.created > InstallerWarpPolicy.LIMIT_FRESH_MS) return
         if (event.created > 0 && event.created < (resumedAt[event.session] ?: 0L)) return
         pruneState(now)
         if (event.type == "session.retry.scheduled") {
@@ -204,7 +222,7 @@ class LocalQuotaWatcher(
         val latest = try { snapshot(event.session) } catch (e: CancellationException) { throw e } catch (_: Exception) { return }
         if (!sameFailure(latest, failure)) return
         AppLog.network.info { "WARP watcher: limite detectado classe=$kind" }
-        attemptResume(failure, forceRotation = false)
+        attemptResume(failure)
     }
 
     private suspend fun recoverRetry(event: Event) {
@@ -220,16 +238,14 @@ class LocalQuotaWatcher(
         if (!freeModel(model, modelText)) return
         if (event.created > 0 && event.created < (resumedAt[event.session] ?: 0L)) return
         if (rotatedForStep(event.session)) return
-        if (!rotateWithCooldown(event.session)) { warp.recoveryFailed(); return }
-        val outcome = probeRoute()
+        val outcome = rotateAndProbe(event.session)
         if (outcome != "ok" && outcome != "stopped") {
             AppLog.network.notice { "WARP watcher: sonda da retentativa resultado=$outcome" }
-            warp.recoveryFailed()
         }
     }
 
     private suspend fun confirmFailure(session: String, created: Long): JSONObject? {
-        val deadline = System.currentTimeMillis() + CONFIRM_WINDOW_MS
+        val deadline = System.currentTimeMillis() + timing.confirmWindowMs
         while (true) {
             currentCoroutineContext().ensureActive()
             if (!allowed()) return null
@@ -237,42 +253,41 @@ class LocalQuotaWatcher(
             if (info != null && idleFailure(info, created) != null) return info
             val remaining = deadline - System.currentTimeMillis()
             if (remaining <= 0) return null
-            delay(minOf(CONFIRM_STEP_MS, remaining))
+            delay(minOf(timing.confirmStepMs.coerceAtLeast(1L), remaining))
         }
     }
 
-    private suspend fun attemptResume(failure: Failure, forceRotation: Boolean) {
+    private suspend fun stillFailed(failure: Failure): Boolean? = try {
+        sameFailure(snapshot(failure.session), failure)
+    } catch (e: CancellationException) { throw e }
+    catch (_: Exception) { null }
+
+    private suspend fun attemptResume(failure: Failure) {
         currentCoroutineContext().ensureActive()
         if (!allowed()) return
-        if (!sameFailure(snapshot(failure.session), failure)) return
-        var rotations = 0
-        if (forceRotation || !rotatedSinceResume(failure.session)) {
-            if (!rotateWithCooldown(failure.session)) {
-                warp.recoveryFailed()
-                scheduleRetry(failure)
-                return
-            }
-            rotations++
+        when (stillFailed(failure)) {
+            false -> return
+            null -> { scheduleRetry(failure); return }
+            true -> Unit
         }
-        var outcome = probeRoute()
-        while (outcome == "limit" && rotations < MAX_ROTATIONS_PER_ATTEMPT) {
-            if (!rotateWithCooldown(failure.session)) {
-                warp.recoveryFailed()
-                scheduleRetry(failure)
-                return
-            }
-            rotations++
-            outcome = probeRoute()
-        }
+        val outcome = rotateAndProbe(failure.session)
         if (outcome == "stopped") return
         if (outcome != "ok") {
-            AppLog.network.notice { "WARP watcher: sonda da nova rota resultado=$outcome" }
-            warp.recoveryFailed()
+            AppLog.network.notice { "WARP watcher: recuperação sem rota válida resultado=$outcome" }
             scheduleRetry(failure)
             return
         }
         currentCoroutineContext().ensureActive()
-        if (!allowed() || !sameFailure(snapshot(failure.session), failure)) return
+        if (!allowed()) return
+        when (stillFailed(failure)) {
+            false -> return
+            null -> { scheduleRetry(failure); return }
+            true -> Unit
+        }
+        postContinue(failure)
+    }
+
+    private suspend fun postContinue(failure: Failure) {
         try {
             val result = request("POST", "/api/session/${failure.session}/prompt", JSONObject()
                 .put("id", InstallerWarpPolicy.recoveryMessageId(failure.eventId))
@@ -281,7 +296,8 @@ class LocalQuotaWatcher(
             check(result.code in 200..299) { "HTTP ${result.code}" }
             resumedAt[failure.session] = System.currentTimeMillis()
             retryAttempts.remove(failure.eventId)
-            retryJobs.remove(failure.eventId)?.cancel()
+            val current = currentCoroutineContext()[Job]
+            retryJobs.remove(failure.eventId)?.let { if (it !== current) it.cancel() }
             AppLog.network.info { "WARP watcher: sessão retomada após rota validada" }
         } catch (e: CancellationException) { throw e }
         catch (e: Exception) {
@@ -289,9 +305,34 @@ class LocalQuotaWatcher(
         }
     }
 
-    private fun rotatedSinceResume(session: String): Boolean {
-        val rotated = autoRotateAt[session] ?: 0L
-        return rotated > 0L && rotated > (resumedAt[session] ?: 0L)
+    private suspend fun rotateAndProbe(session: String): String {
+        val budget = timing.maxRotations.coerceAtLeast(1)
+        var rotations = 0
+        var streak = 0
+        var outcome = "limit"
+        while (true) {
+            if (rotations >= budget) break
+            if (rotations > 0 && outcome == "limit") {
+                streak++
+                if (timing.pauseAfterStreak > 0 && streak >= timing.pauseAfterStreak) {
+                    streak = 0
+                    if (timing.pauseMs > 0) {
+                        warp.waiting(timing.pauseMs)
+                        delay(timing.pauseMs)
+                        currentCoroutineContext().ensureActive()
+                    }
+                    if (!allowed()) return "stopped"
+                }
+            }
+            when (val rotated = rotateWithCooldown(session)) {
+                "ok" -> rotations++
+                else -> return rotated
+            }
+            outcome = probeRoute()
+            AppLog.network.info { "WARP watcher: sonda resultado=$outcome rotações=$rotations" }
+            if (outcome != "limit") break
+        }
+        return outcome
     }
 
     private fun rotatedForStep(session: String): Boolean {
@@ -300,19 +341,22 @@ class LocalQuotaWatcher(
         return rotated > 0L && rotated >= step && rotated > (resumedAt[session] ?: 0L)
     }
 
-    private suspend fun rotateWithCooldown(session: String): Boolean {
-        if (!allowed()) return false
-        val wait = InstallerWarpPolicy.COOLDOWN_MS - (System.currentTimeMillis() - warp.lastFlipMs)
+    private suspend fun rotateWithCooldown(session: String): String {
+        if (!allowed()) return "stopped"
+        val wait = timing.cooldownMs - (System.currentTimeMillis() - warp.lastFlipMs)
         if (wait > 0) {
             warp.waiting(wait)
             delay(wait)
         }
         currentCoroutineContext().ensureActive()
-        if (!allowed()) return false
-        if (!warp.permitAutomaticRotation()) return false
-        if (!rotateNow()) return false
+        if (!allowed()) return "stopped"
+        if (!warp.permitAutomaticRotation()) {
+            AppLog.network.notice { "WARP watcher: rotação recusada pelo orçamento" }
+            return "denied"
+        }
+        if (!rotateNow()) return "failed"
         autoRotateAt[session] = System.currentTimeMillis()
-        return true
+        return "ok"
     }
 
     private suspend fun rotateNow(): Boolean = try {
@@ -325,18 +369,27 @@ class LocalQuotaWatcher(
         false
     }
 
-    private fun scheduleRetry(failure: Failure) {
+    private suspend fun scheduleRetry(failure: Failure) {
         val attempts = retryAttempts[failure.eventId] ?: 0
-        if (attempts >= InstallerWarpPolicy.LIMIT_RETRIES) return
+        if (attempts >= timing.maxRetries) {
+            AppLog.network.notice { "WARP watcher: retentativas esgotadas" }
+            warp.recoveryFailed()
+            return
+        }
         retryAttempts[failure.eventId] = attempts + 1
-        retryJobs.remove(failure.eventId)?.cancel()
-        val task = scope.launch {
+        val current = currentCoroutineContext()[Job]
+        retryJobs.remove(failure.eventId)?.let { if (it !== current) it.cancel() }
+        val task = scope.launch(start = CoroutineStart.LAZY) {
             try {
-                delay(InstallerWarpPolicy.LIMIT_RETRY_MS)
+                delay(timing.retryDelayMs)
                 if (!allowed()) return@launch
-                if (!sameFailure(snapshot(failure.session), failure)) return@launch
+                when (stillFailed(failure)) {
+                    false -> return@launch
+                    null -> { scheduleRetry(failure); return@launch }
+                    true -> Unit
+                }
                 AppLog.network.notice { "WARP watcher: nova tentativa de recuperação=${attempts + 1}" }
-                attemptResume(failure, forceRotation = true)
+                attemptResume(failure)
             } catch (e: CancellationException) { throw e }
             catch (e: Exception) {
                 AppLog.network.notice { "WARP watcher: nova tentativa falhou tipo=${e.javaClass.simpleName}" }
@@ -346,12 +399,13 @@ class LocalQuotaWatcher(
             }
         }
         retryJobs[failure.eventId] = task
+        task.start()
     }
 
     private suspend fun probeRoute(): String {
         var outcome = probeOnce()
         if (outcome == "retry") {
-            delay(700)
+            if (timing.probeRetryDelayMs > 0) delay(timing.probeRetryDelayMs)
             outcome = probeOnce()
             if (outcome == "retry") outcome = "failed"
         }
@@ -382,7 +436,7 @@ class LocalQuotaWatcher(
                 if (sent.code !in 200..299) "failed" else pollProbe(id)
             } catch (e: CancellationException) { throw e }
             catch (_: Exception) { "failed" }
-            if (outcome != "stopped") delay(800)
+            if (outcome != "stopped" && timing.probeDelayMs > 0) delay(timing.probeDelayMs)
             var deleted = false
             repeat(3) { attempt ->
                 if (!deleted) {
@@ -404,9 +458,9 @@ class LocalQuotaWatcher(
     }
 
     private suspend fun pollProbe(id: String): String {
-        repeat(80) {
+        repeat(timing.pollAttempts.coerceAtLeast(1)) {
             currentCoroutineContext().ensureActive()
-            delay(500)
+            if (timing.pollIntervalMs > 0) delay(timing.pollIntervalMs)
             if (!allowed()) return "stopped"
             val body = try {
                 val result = request("GET", "/api/session/$id/message")
@@ -526,8 +580,5 @@ class LocalQuotaWatcher(
 
     private companion object {
         val SESSION = Regex("ses_[A-Za-z0-9_]{1,120}")
-        const val CONFIRM_WINDOW_MS = 2_500L
-        const val CONFIRM_STEP_MS = 120L
-        const val MAX_ROTATIONS_PER_ATTEMPT = 2
     }
 }

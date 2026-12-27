@@ -50,8 +50,16 @@ private fun ByteArray.containsAscii(token: String): Boolean {
 fun OpenCodeServer.isManagedLocalEngine(): Boolean =
     persistenceID == "opencode-standalone-local-v1"
 
-internal fun supportsLocalEngine(process64: Boolean, supported64: Array<String>, engineAbi: String): Boolean =
-    process64 && engineAbi in supported64 && (engineAbi == "arm64-v8a" || engineAbi == "x86_64")
+internal fun localEngineAbi(configuredAbi: String, process64: Boolean, supportedAbis: Array<String>): String? =
+    when (configuredAbi) {
+        "arm64-v8a" -> when {
+            process64 && "arm64-v8a" in supportedAbis -> "arm64-v8a"
+            !process64 && "armeabi-v7a" in supportedAbis -> "armeabi-v7a"
+            else -> null
+        }
+        "x86_64" -> if (process64 && "x86_64" in supportedAbis) "x86_64" else null
+        else -> null
+    }
 
 class LocalEngineClient(
     val start: suspend () -> OpenCodeServer,
@@ -66,7 +74,7 @@ class LocalEngineClient(
     companion object Key : DependencyKey<LocalEngineClient> {
         override val liveValue: LocalEngineClient
             get() {
-                if (!supportsLocalEngine(android.os.Process.is64Bit(), android.os.Build.SUPPORTED_64_BIT_ABIS, ai.opencode.app.BuildConfig.STANDALONE_ABI)) {
+                if (localEngineAbi(ai.opencode.app.BuildConfig.STANDALONE_ABI, android.os.Process.is64Bit(), android.os.Build.SUPPORTED_ABIS) == null) {
                     return LocalEngineClient(
                         start = { error("Local engine unavailable for this ABI") },
                         stop = {}, pid = { null }, available = false,
@@ -239,12 +247,16 @@ private class EngineOwner(private val context: Context) {
                 runCatching { CodexRuntime.cleanOrphans(context.cacheDir, System.currentTimeMillis()) }
             }
             val native = File(context.applicationInfo.nativeLibraryDir)
+            val abi = localEngineAbi(ai.opencode.app.BuildConfig.STANDALONE_ABI, android.os.Process.is64Bit(), android.os.Build.SUPPORTED_ABIS)
+                ?: error("Local engine unavailable for this ABI")
             val manifest = Properties().apply {
-                context.assets.open("standalone/runtime-${ai.opencode.app.BuildConfig.STANDALONE_ABI}.properties").use { load(it) }
+                context.assets.open("standalone/runtime-$abi.properties").use { load(it) }
             }
-            val executable = verified(native, "libopencode.so", manifest)
+            val node = manifest.containsKey("libnode.so")
+            val executable = verified(native, if (node) "libnode.so" else "libopencode.so", manifest)
+            val bundle = if (node) unpackBundle(root) else null
             val pty = verified(native, "libocpty.so", manifest)
-            val codex = if (manifest.containsKey("libcodex.so")) {
+            val codex = if (!node && manifest.containsKey("libcodex.so")) {
                 runCatching { verified(native, "libcodex.so", manifest) }.getOrNull()
             } else null
             val bin = File(root, "bin").apply { mkdirs() }
@@ -264,7 +276,13 @@ private class EngineOwner(private val context: Context) {
             val usingWarp = LocalNetworkSettings.warpEnabled()
             val selectedProxy = if (usingWarp) warp.ensureConnected() else LocalNetworkSettings.proxy()
             val proofFile = if (usingWarp) warp.startVerification() else null
-            val process = ProcessBuilder(executable.path, "serve", "--stdio", "--hostname", "127.0.0.1", "--port", "0")
+            val command = if (node) {
+                listOf(executable.path, "--no-warnings", "--max-old-space-size=${if (abi == "armeabi-v7a") 768 else 1024}", bundle!!.path,
+                    "serve", "--stdio", "--hostname", "127.0.0.1", "--port", "0")
+            } else {
+                listOf(executable.path, "serve", "--stdio", "--hostname", "127.0.0.1", "--port", "0")
+            }
+            val process = ProcessBuilder(command)
                 .directory(workspace)
                 .apply {
                     environment().clear()
@@ -307,7 +325,8 @@ private class EngineOwner(private val context: Context) {
                     if (proxy.isNotEmpty()) {
                         for (key in listOf("HTTPS_PROXY","HTTP_PROXY","http_proxy","https_proxy")) environment()[key] = proxy
                     }
-                    Toolbox.configureEngine(environment(), context)
+                    if (node) environment()["NODE_USE_ENV_PROXY"] = "1"
+                    if (!node || File(native, "liboct_launch.so").canExecute()) Toolbox.configureEngine(environment(), context)
                     if (proofFile != null) environment()["OC_WARP_PROOF"] = proofFile
                     environment()["no_proxy"] = "127.0.0.1,localhost,::1"
                     environment()["NO_PROXY"] = "127.0.0.1,localhost,::1"
@@ -318,7 +337,12 @@ private class EngineOwner(private val context: Context) {
                 val readyLine = readOutput(process)
                 // Software-emulated x86 test devices may spend minutes decoding the bundle.
                 val emulatedTest = ai.opencode.app.BuildConfig.STANDALONE_ABI == "x86_64"
-                val server = withTimeout(if (emulatedTest) 480_000L else 90_000L) {
+                val startupTimeout = when {
+                    emulatedTest -> 480_000L
+                    abi == "armeabi-v7a" -> 180_000L
+                    else -> 90_000L
+                }
+                val server = withTimeout(startupTimeout) {
                     coroutineScope {
                         val ready = JSONObject(readyLine.await()).getString("url")
                         val url = URL(ready)
@@ -483,9 +507,12 @@ private class EngineOwner(private val context: Context) {
 
     suspend fun testCodex(): String = withContext(Dispatchers.IO) {
         val result = runCatching {
+            val abi = localEngineAbi(ai.opencode.app.BuildConfig.STANDALONE_ABI, android.os.Process.is64Bit(), android.os.Build.SUPPORTED_ABIS)
+                ?: error("Local engine unavailable for this ABI")
             val manifest = Properties().apply {
-                context.assets.open("standalone/runtime-${ai.opencode.app.BuildConfig.STANDALONE_ABI}.properties").use { load(it) }
+                context.assets.open("standalone/runtime-$abi.properties").use { load(it) }
             }
+            check(!manifest.containsKey("libnode.so")) { "Codex runtime unavailable" }
             val native = File(context.applicationInfo.nativeLibraryDir)
             CodexRuntime.test(verified(native, "libcodex.so", manifest), context.cacheDir)
         }.getOrDefault(CodexRuntime.Status.INTEGRITY)
@@ -499,6 +526,65 @@ private class EngineOwner(private val context: Context) {
             else -> ai.opencode.app.R.string.local_codex_unsupported
         }
         context.getString(key, alias)
+    }
+
+    private fun unpackBundle(root: File): File {
+        val expected = context.assets.open("standalone/node-engine.sha256").use { it.readBytes().toString(Charsets.US_ASCII).trim() }
+        check(Regex("[0-9a-f]{64}").matches(expected)) { "Invalid engine bundle checksum" }
+        val target = File(root, "engine-${expected.take(16)}")
+        val entry = File(target, "main.mjs")
+        if (entry.isFile && File(target, "shims/bun-ffi.mjs").isFile) return entry
+        val archive = File(context.cacheDir, "node-engine-$expected.zip")
+        val digest = MessageDigest.getInstance("SHA-256")
+        context.assets.open("standalone/node-engine.zip").use { input ->
+            archive.outputStream().use { output ->
+                val buffer = ByteArray(65536)
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    digest.update(buffer, 0, count)
+                    output.write(buffer, 0, count)
+                }
+            }
+        }
+        if (digest.digest().joinToString("") { "%02x".format(it) } != expected) {
+            archive.delete()
+            error("Engine bundle integrity failure")
+        }
+        val staging = File(root, "engine-${expected.take(16)}.next")
+        staging.deleteRecursively()
+        check(staging.mkdirs() && staging.canonicalFile == staging.absoluteFile) { "Unsafe engine directory" }
+        var total = 0L
+        var entries = 0
+        java.util.zip.ZipInputStream(java.io.BufferedInputStream(archive.inputStream())).use { zip ->
+            while (true) {
+                val item = zip.nextEntry ?: break
+                entries += 1
+                check(entries <= 512 && !item.isDirectory) { "Unexpected engine bundle entry" }
+                val relative = item.name
+                check(relative.isNotEmpty() && !relative.startsWith("/") && !relative.contains('\\') &&
+                    relative.split('/').none { it.isEmpty() || it == "." || it == ".." }) { "Unsafe engine bundle entry" }
+                val output = File(staging, relative)
+                check(output.canonicalFile == File(staging.canonicalFile, relative)) { "Unsafe engine bundle entry" }
+                output.parentFile?.mkdirs()
+                output.outputStream().use { sink ->
+                    val buffer = ByteArray(65536)
+                    while (true) {
+                        val count = zip.read(buffer)
+                        if (count < 0) break
+                        total += count
+                        check(total <= 96L * 1024 * 1024) { "Engine bundle is too large" }
+                        sink.write(buffer, 0, count)
+                    }
+                }
+            }
+        }
+        archive.delete()
+        check(File(staging, "main.mjs").isFile && File(staging, "shims/ws.mjs").isFile) { "Engine bundle is incomplete" }
+        target.deleteRecursively()
+        check(staging.renameTo(target)) { "Could not install engine bundle" }
+        root.listFiles()?.forEach { sibling -> if (sibling != target && sibling.name.startsWith("engine-")) sibling.deleteRecursively() }
+        return entry
     }
 
     private fun verified(directory: File, name: String, manifest: Properties): File {

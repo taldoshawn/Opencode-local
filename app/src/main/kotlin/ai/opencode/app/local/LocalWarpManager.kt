@@ -59,6 +59,16 @@ class LocalWarpManager(private val context: Context) : QuotaWarpRecovery {
     @Volatile override var lastFlipMs: Long = 0; private set
     @Volatile override var lastRotationMs: Long = 0; private set
     @Volatile private var tracePort = 0
+    private val runtimeAbi: String? = localEngineAbi(ai.opencode.app.BuildConfig.STANDALONE_ABI, android.os.Process.is64Bit(), android.os.Build.SUPPORTED_ABIS)
+    val available: Boolean by lazy {
+        val abi = runtimeAbi ?: return@lazy false
+        runCatching {
+            val manifest = Properties().apply { context.assets.open("standalone/runtime-$abi.properties").use { load(it) } }
+            manifest.containsKey("libocwgcf.so") && manifest.containsKey("libocwireproxy.so") &&
+                File(context.applicationInfo.nativeLibraryDir, "libocwgcf.so").canExecute() &&
+                File(context.applicationInfo.nativeLibraryDir, "libocwireproxy.so").canExecute()
+        }.getOrDefault(false)
+    }
     private val binary by lazy { mapOf("wgcf" to executable("libocwgcf.so"), "wireproxy" to executable("libocwireproxy.so")) }
     private data class Slot(val process: Process, val port: Int, val config: File, val ip: String)
 
@@ -273,6 +283,7 @@ class LocalWarpManager(private val context: Context) : QuotaWarpRecovery {
 
     private suspend fun connectLocked(generation: Int, rotation: Boolean = false, quota: Boolean = false) {
         currentCoroutineContext().ensureActive(); check(epoch.get() == generation)
+        check(available) { "WARP indisponível nesta ABI" }
         synchronized(this@LocalWarpManager) {
             retired?.let(::closeSlot); retired = null; retireJob?.cancel(); retireJob = null
         }
@@ -443,8 +454,8 @@ class LocalWarpManager(private val context: Context) : QuotaWarpRecovery {
     @Synchronized override fun permitAutomaticRotation(): Boolean {
         val file = File(directory, "auto-attempts")
         val now = System.currentTimeMillis()
-        val recent = if (file.isFile && file.length() < 4096) file.readLines().mapNotNull { it.toLongOrNull() }.filter { now - it in 0..1800000L } else emptyList()
-        if (recent.size >= 5) return false
+        val recent = if (file.isFile && file.length() < 4096) file.readLines().mapNotNull { it.toLongOrNull() }.filter { now - it in 0..ROTATION_WINDOW_MS } else emptyList()
+        if (recent.size >= ROTATION_BUDGET) return false
         writePrivate(file, (recent + now).joinToString("\n"))
         return true
     }
@@ -487,7 +498,7 @@ class LocalWarpManager(private val context: Context) : QuotaWarpRecovery {
     }
 
     private fun executable(name: String): File {
-        val manifest = Properties().apply { context.assets.open("standalone/runtime-${ai.opencode.app.BuildConfig.STANDALONE_ABI}.properties").use { load(it) } }
+        val manifest = Properties().apply { context.assets.open("standalone/runtime-${runtimeAbi ?: error("WARP unavailable for this ABI")}.properties").use { load(it) } }
         val file = File(context.applicationInfo.nativeLibraryDir, name)
         val digest = MessageDigest.getInstance("SHA-256")
         file.inputStream().use { input -> val bytes = ByteArray(65536); while (true) { val n = input.read(bytes); if (n < 0) break; digest.update(bytes, 0, n) } }
@@ -505,6 +516,8 @@ class LocalWarpManager(private val context: Context) : QuotaWarpRecovery {
     }
 
     companion object Key : DependencyKey<LocalWarpManager> {
+        private const val ROTATION_WINDOW_MS = 30 * 60_000L
+        private const val ROTATION_BUDGET = InstallerWarpPolicy.DEFAULT_ATTEMPTS * (InstallerWarpPolicy.LIMIT_RETRIES + 1)
         override val liveValue get() = LocalWarpManager(dependency(AppContext))
         override val testValue get(): LocalWarpManager = error("WARP is disabled in JVM tests")
     }
