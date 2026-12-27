@@ -28,11 +28,12 @@ internal object LocalAccessSettings {
         "/data/adb/ksu/bin/su",
         "/data/adb/ap/bin/su",
     )
-    fun allFilesGranted(): Boolean =
-        Build.VERSION.SDK_INT < Build.VERSION_CODES.R || Environment.isExternalStorageManager()
+    fun allFilesGranted(context: Context): Boolean =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) Environment.isExternalStorageManager()
+        else context.checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE) ==
+            android.content.pm.PackageManager.PERMISSION_GRANTED
 
-    fun needsAllFilesPrompt(): Boolean =
-        Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && !Environment.isExternalStorageManager()
+    fun needsAllFilesPrompt(context: Context): Boolean = !allFilesGranted(context)
 
     fun rootDetected(context: Context): Boolean {
         if (rootManagers.any { packageName ->
@@ -49,7 +50,9 @@ internal object LocalAccessSettings {
 
     fun openAllFilesSettings(activity: Activity) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
-            launch(activity, Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${activity.packageName}")))
+            androidx.core.app.ActivityCompat.requestPermissions(
+                activity, arrayOf(android.Manifest.permission.WRITE_EXTERNAL_STORAGE), 2901,
+            )
             return
         }
         val app = Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:${activity.packageName}"))

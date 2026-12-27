@@ -77,6 +77,9 @@
     <string name="startup_all_files_title">Permitir acesso a todos os arquivos?</string>
     <string name="startup_all_files_message">O OpenCode Local usa o acesso a todos os arquivos para ler e editar o armazenamento compartilhado: Downloads, documentos, imagens e pastas de projetos escolhidas por você.\n\nAviso: é um acesso amplo a arquivos pessoais. O agente pode lê-los ou alterá-los quando você pedir, e comandos podem modificar ou apagar dados. O Android ainda bloqueia os dados de outros apps e Android/data. Conceda só se entender o risco; você pode revogar o acesso nas configurações do Android a qualquer momento.\n\nComandos root exigem autorização no gerenciador de root.</string>
     <string name="startup_all_files_open">Abrir configurações do Android</string>
+    <string name="startup_storage_title">Permitir acesso ao armazenamento?</string>
+    <string name="startup_storage_message">O Android 10 usa o armazenamento compartilhado legado. O OpenCode Local lê e edita o armazenamento compartilhado: Downloads, documentos, imagens e pastas de projetos escolhidas por você.\n\nAviso: é um acesso amplo a arquivos pessoais. O agente pode lê-los ou alterá-los quando você pedir, e comandos podem modificar ou apagar dados. Conceda só se entender o risco; você pode revogar o acesso nas configurações do Android a qualquer momento.\n\nComandos root exigem autorização no gerenciador de root.</string>
+    <string name="startup_storage_open">Permitir armazenamento</string>
     <string name="startup_later">Agora não</string>
     <string name="startup_root_button">Shizuku e root</string>
     <string name="startup_root_title">Root desativado</string>

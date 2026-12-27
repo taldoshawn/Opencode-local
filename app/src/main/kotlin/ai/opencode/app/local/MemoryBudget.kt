@@ -59,8 +59,17 @@ internal object MemoryBudget {
     fun location(context: Context) = File(context.noBackupFilesDir, "oc-resource-level")
     private var published: ResourceLevel? = null
 
+    /** PSS of this app plus the engine process when the caller did not measure it already. */
+    private fun measurePss(am: ActivityManager, enginePid: Long?): Long? {
+        val own = android.os.Process.myPid()
+        val engine = enginePid?.takeIf { it in 1..Int.MAX_VALUE.toLong() && it != own.toLong() }?.toInt()
+        val pids = if (engine == null) intArrayOf(own) else intArrayOf(own, engine)
+        val total = runCatching { am.getProcessMemoryInfo(pids).sumOf { it.totalPss.toLong() } }.getOrNull()
+        return total?.takeIf { it > 0 }
+    }
+
     @Synchronized
-    fun refresh(context: Context, pssKiB: Long? = null) {
+    fun refresh(context: Context, pssKiB: Long? = null, enginePid: Long? = null) {
         val am = context.getSystemService(ActivityManager::class.java) ?: return
         val info = ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }
         val power = context.getSystemService(PowerManager::class.java)
@@ -68,7 +77,8 @@ internal object MemoryBudget {
             SystemClock.elapsedRealtime(), info.totalMem shr 20, am.isLowRamDevice,
             LocalPerformance(context).lowMemory, info.lowMemory, (info.availMem - info.threshold) shr 20,
             power?.isPowerSaveMode == true,
-            (power?.currentThermalStatus ?: 0) >= PowerManager.THERMAL_STATUS_SEVERE, pssKiB,
+            (power?.currentThermalStatus ?: 0) >= PowerManager.THERMAL_STATUS_SEVERE,
+            pssKiB ?: measurePss(am, enginePid),
         )
         current.value = next
         DecodedImageCache.trimLoaded(next.cacheMiB)

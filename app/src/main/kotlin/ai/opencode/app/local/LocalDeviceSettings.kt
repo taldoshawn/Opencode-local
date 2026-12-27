@@ -2,7 +2,6 @@ package ai.opencode.app.local
 
 import ai.opencode.server.model.HarnessEffort
 import android.content.Context
-import android.os.Environment
 import org.json.JSONObject
 import java.io.File
 
@@ -87,7 +86,7 @@ class LocalDeviceSettings(private val context: Context) {
             Terminal local: prefira os comandos nativos bash, jq, zip, sqlite3, git, rg, python, node e java. Se precisar de Linux, use linux -c 'comando' no shell normal. Alpine inicia sob demanda. A pasta atual aparece em /work, com escrita nos arquivos reais. /root e pacotes persistem e são compartilhados entre projetos. Não salve dados de projetos ou segredos ali. Instale dependências necessárias e autorizadas com linux apk add --no-cache NOME, confira com linux apk info -e NOME. Não use apt. O UID 0 simulado do Alpine não indica root no Android. Se o sistema impedir a execução, explique a falha e use a ferramenta nativa disponível.
             Linux com root: para tarefas Linux privilegiadas autorizadas, consulte root_status. Somente com rootVerified=true e Root no chat ligado, use a ferramenta root_shell com o prefixo literal "linux-root " no início de command. Exemplo: linux-root cat /etc/alpine-release. Esse prefixo só existe em root_shell. Confirme o recibo ok, uid e exit. Este chroot real tem pacotes e /work próprios, separados do Alpine normal. Use o Alpine normal para tarefas comuns. Nunca eleve uma tentativa recusada ou repita em outra rota. Para htop use TERM=xterm htop -n 1 em vez de manter uma sessão interativa aberta. Não altere SELinux. Não execute scripts desconhecidos como root.
             O shell das ferramentas executa com o UID normal do aplicativo, sem root e sem ADB.
-            Armazenamento compartilhado: acesso a todos os arquivos = ${(android.os.Build.VERSION.SDK_INT >= 30 && Environment.isExternalStorageManager())}.
+            Armazenamento compartilhado: acesso a todos os arquivos = ${LocalAccessSettings.allFilesGranted(context)}.
             Uma autorização SAF permite copiar documentos; não concede acesso POSIX irrestrito à origem.
             Salve entregas, APKs e testes na pasta ativa do chat, salvo quando o usuário indicar outro destino.
             Os downloads do navegador desta conversa ficam em downloads/. Não exponha diretórios internos, dados de plugins ou credenciais.
