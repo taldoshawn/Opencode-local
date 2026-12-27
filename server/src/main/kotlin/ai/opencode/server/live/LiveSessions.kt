@@ -140,8 +140,12 @@ internal suspend fun requestArchivedSessions(server: OpenCodeServer, search: Str
         .filterNot { IpProbeSession.matches(it.id) }
 }
 
-internal suspend fun requestGetSession(server: OpenCodeServer, sessionID: String): OpenCodeSession =
-    session(request<DataPayload<SessionPayload>>("/api/session/$sessionID", server = server).data)
+internal suspend fun requestGetSession(server: OpenCodeServer, sessionID: String): OpenCodeSession {
+    if (IpProbeSession.matches(sessionID)) {
+        throw OpenCodeClientError(localized(R.string.server_error_http_status, 404), statusCode = 404)
+    }
+    return session(request<DataPayload<SessionPayload>>("/api/session/$sessionID", server = server).data)
+}
 
 @Serializable private data class TitleBody(val title: String)
 @Serializable private data class DirectoryBody(val directory: String)

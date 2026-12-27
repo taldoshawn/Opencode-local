@@ -645,7 +645,7 @@ private fun serverEvent(type: String, data: EventPayload?): OpenCodeServerEvent?
         "session.compaction.ended", "session.compaction.failed", "session.shell.started", "session.shell.ended",
         -> data?.sessionID?.let(OpenCodeServerEvent::MessageInvalidated)
         "permission.asked", "form.created" -> {
-            val id = data?.sessionID ?: data?.form?.sessionID ?: return null
+            val id = data?.sessionID ?: data?.form?.sessionID?.takeUnless(IpProbeSession::matches) ?: return null
             if (id == "global") null else OpenCodeServerEvent.AttentionChanged(id)
         }
         "permission.replied", "form.replied", "form.cancelled" ->

@@ -63,7 +63,10 @@ internal object PushNotifications {
 
     fun handle(context: Context, ref: String, message: PushMessage) {
         val now = System.currentTimeMillis()
-        if (IpProbeSession.matches(message.sessionID)) {
+        if (IpProbeSession.matches(message.sessionID) ||
+            IpProbeSession.matches(message.permission?.replySessionID) ||
+            IpProbeSession.matches(message.form?.replySessionID)
+        ) {
             AppLog.app.debug { "Push ${message.type} dropped as probe session" }
             return
         }

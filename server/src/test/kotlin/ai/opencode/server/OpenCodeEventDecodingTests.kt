@@ -195,6 +195,7 @@ class OpenCodeEventDecodingTests {
             """{"type":"session.text.delta","data":{"sessionID":"$probe","assistantMessageID":"msg_1","ordinal":0,"delta":"x"}}""",
             """{"type":"rpc.opencode.goal.changed","data":{"sessionID":"$probe","goal":null}}""",
             """{"type":"experimental.job.updated","data":{"info":{"kind":"codemode","id":"j5","sessionID":"$probe","status":"running","time":{"started":7}}}}""",
+            """{"type":"form.created","data":{"form":{"sessionID":"$probe"}}}""",
         )
         for (frame in frames) assertNull(decodeStreamFrame(frame))
         assertTrue(IpProbeSession.matches(probe))
