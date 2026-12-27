@@ -18,23 +18,18 @@ jobs:
           path: downloaded
           github-token: ${{ github.token }}
           repository: ${{ github.repository }}
-      - name: Conferir artefato
+      - name: Conferir APK
         run: |
           set -uo pipefail
           ls -la downloaded
-          sha256sum downloaded/*.zip
+          sha256sum downloaded/*.apk
           python3 - <<'PY'
-          import zipfile, hashlib, glob
-          zpath=glob.glob('downloaded/*.zip')[0]
-          print("artifact sha256", hashlib.sha256(open(zpath,'rb').read()).hexdigest())
-          z=zipfile.ZipFile(zpath)
-          for i in z.infolist():
-              print("outer entry", i.filename, "size", i.file_size, "csize", i.compress_size, "crc", hex(i.CRC), "ctype", i.compress_type, "flags", hex(i.flag_bits))
-          print("outer testzip", z.testzip())
-          apk=z.read(z.infolist()[0])
-          print("apk sha256", hashlib.sha256(apk).hexdigest(), "size", len(apk))
-          open('downloaded/test.apk','wb').write(apk)
-          a=zipfile.ZipFile('downloaded/test.apk')
+          import zipfile, hashlib, glob, zlib
+          apk_path=glob.glob('downloaded/*.apk')[0]
+          raw=open(apk_path,'rb').read()
+          print("apk file size", len(raw), "sha256", hashlib.sha256(raw).hexdigest())
+          print("apk file crc32", hex(zlib.crc32(raw) & 0xffffffff))
+          a=zipfile.ZipFile(apk_path)
           infos=a.infolist()
           print("apk entries", len(infos), "comment", bytes(a.comment))
           target=[i for i in infos if i.CRC==0x5ece056f]
@@ -49,7 +44,10 @@ jobs:
                   bad.append((i.filename,str(e)))
           print("apk crc failures", len(bad), bad[:10])
           print("target intact:", [i.filename for i in target if all(b[0]!=i.filename for b in bad)])
-          print("largest:", [(i.filename,i.file_size,i.compress_size) for i in sorted(infos,key=lambda x:-x.file_size)[:6]])
+          print("largest:", [(i.filename,i.file_size,i.compress_size,i.compress_type) for i in sorted(infos,key=lambda x:-x.file_size)[:8]])
+          for i in target:
+              b=a.open(i).read()
+              print("target read both crc", hex(zlib.crc32(b) & 0xffffffff), "len", len(b))
           PY
-          unzip -t downloaded/test.apk > unzip-test.txt 2>&1; echo "unzip exit=$?"
+          unzip -t downloaded/*.apk > unzip-test.txt 2>&1; echo "unzip exit=$?"
           tail -3 unzip-test.txt
