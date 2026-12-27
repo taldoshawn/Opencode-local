@@ -16,6 +16,7 @@ import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
 import java.util.Base64
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicReference
 
@@ -58,6 +59,8 @@ class InstallerWarpTests {
         assertEquals(180000L, InstallerWarpPolicy.LIMIT_RETRY_MS)
         assertEquals(3, InstallerWarpPolicy.LIMIT_RETRIES)
         assertEquals(3_000L, InstallerWarpPolicy.COOLDOWN_MS)
+        assertEquals(10, InstallerWarpPolicy.PAUSE_AFTER_STREAK)
+        assertEquals(180000L, InstallerWarpPolicy.PAUSE_MS)
     }
 
     @Test fun endpointsFollowInfinite2661AndProbeIdentifiersAreStable() {
@@ -153,9 +156,10 @@ class InstallerWarpTests {
         override var lastFlipMs = 0L
         override var lastRotationMs = 0L
         val rotations = AtomicInteger()
+        val waitingCalls = AtomicInteger()
         var permit = true
         val failed = AtomicInteger()
-        override fun waiting(milliseconds: Long) {}
+        override fun waiting(milliseconds: Long) { waitingCalls.incrementAndGet() }
         override fun recoveryFailed() { failed.incrementAndGet() }
         override fun permitAutomaticRotation() = permit
         override suspend fun rotate(quota: Boolean): Boolean {
@@ -170,6 +174,7 @@ class InstallerWarpTests {
         val posts: Int,
         val rotations: Int,
         val failed: Int,
+        val waitingCalls: Int,
         val probeCreates: Int,
         val probePrompts: Int,
         val probePolls: Int,
@@ -192,9 +197,12 @@ class InstallerWarpTests {
         snapshotIdleOffset: Long = 0L,
         snapshotBusyOffset: Long = -500L,
         busyAfterFirst: Boolean = false,
+        userActsAtSnapshot: Int? = null,
+        snapshotStatusAt: Set<Int> = emptySet(),
         permit: Boolean = true,
         postStatus: Int = 200,
-        probeOutcome: String = "ok",
+        probeOutcomes: List<String> = listOf("ok"),
+        timing: LocalQuotaWatcher.Timing = FAST_TIMING,
         duplicateEvent: Boolean = true,
         waitFor: (FixtureResult) -> Boolean,
     ) = runBlocking {
@@ -208,7 +216,9 @@ class InstallerWarpTests {
         val probePrompts = AtomicInteger()
         val probePolls = AtomicInteger()
         val probeDeletes = AtomicInteger()
-        val probeId = AtomicReference("")
+        val outcomes = probeOutcomes.ifEmpty { listOf("ok") }
+        val probeSequence = AtomicInteger()
+        val probeBySession = ConcurrentHashMap<String, String>()
         val timestamp = System.currentTimeMillis()
         val error = JSONObject().put("type", errorType).put("message", message)
         if (status != null) error.put("status", status)
@@ -227,6 +237,7 @@ class InstallerWarpTests {
         service.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse {
                 val path = request.path.orEmpty()
+                val probeSession = Regex("^/api/session/(ses_probe[A-Za-z0-9_]+)(/.*)?$").matchEntire(path)?.groupValues?.get(1)
                 return when {
                     path.startsWith("/api/event") -> {
                         events.incrementAndGet()
@@ -244,24 +255,26 @@ class InstallerWarpTests {
                         assertEquals("opencode", model.getString("providerID"))
                         assertEquals("deepseek-v4.1-flash-free", model.getString("id"))
                         assertFalse(model.has("variant"))
-                        probeId.set(id)
+                        val index = probeSequence.getAndIncrement()
+                        probeBySession[id] = outcomes.getOrElse(index) { outcomes.last() }
                         MockResponse().setBody(JSONObject().put("data", JSONObject().put("id", id)).toString())
                     }
-                    request.method == "POST" && probeId.get().isNotEmpty() && path == "/api/session/${probeId.get()}/prompt" -> {
+                    request.method == "POST" && probeSession != null && path == "/api/session/$probeSession/prompt" -> {
                         probePrompts.incrementAndGet()
                         val payload = JSONObject(request.body.readUtf8())
                         assertEquals(InstallerWarpPolicy.PROBE_PROMPT, payload.getString("text"))
                         MockResponse().setBody("{\"data\":{}}")
                     }
-                    probeId.get().isNotEmpty() && path.startsWith("/api/session/${probeId.get()}/message") -> {
+                    probeSession != null && path == "/api/session/$probeSession/message" -> {
                         probePolls.incrementAndGet()
-                        when (probeOutcome) {
+                        when (probeBySession[probeSession] ?: "failed") {
                             "ok" -> MockResponse().setBody("{\"data\":[{\"type\":\"assistant\",\"content\":[{\"type\":\"text\",\"text\":\"pong\"}]}]}")
                             "limit" -> MockResponse().setBody("{\"data\":[{\"type\":\"assistant\",\"content\":[],\"error\":{\"type\":\"provider.free-limit\",\"message\":\"Free usage limit reached.\"}}]}")
-                            else -> MockResponse().setBody("{\"data\":[{\"type\":\"assistant\",\"content\":[],\"error\":{\"type\":\"provider.transport\",\"message\":\"ECONNRESET network error\"}}]}")
+                            "retry" -> MockResponse().setBody("{\"data\":[{\"type\":\"assistant\",\"content\":[],\"error\":{\"type\":\"provider.transport\",\"message\":\"ECONNRESET network error\"}}]}")
+                            else -> MockResponse().setBody("{\"data\":[{\"type\":\"assistant\",\"content\":[],\"error\":{\"type\":\"ProviderError\",\"message\":\"internal failure\"}}]}")
                         }
                     }
-                    request.method == "DELETE" && probeId.get().isNotEmpty() && path == "/api/session/${probeId.get()}" -> {
+                    request.method == "DELETE" && probeSession != null && path == "/api/session/$probeSession" -> {
                         probeDeletes.incrementAndGet()
                         MockResponse().setResponseCode(204)
                     }
@@ -273,13 +286,15 @@ class InstallerWarpTests {
                         posts.incrementAndGet()
                         MockResponse().setResponseCode(postStatus).setBody("{\"data\":{}}")
                     }
-                    path == "/api/session/ses_fixture" -> {
+                    request.method == "GET" && path == "/api/session/ses_fixture" -> {
                         val n = snapshots.incrementAndGet()
+                        if (n in snapshotStatusAt) return MockResponse().setResponseCode(503).setBody("{}")
                         val idle = timestamp + snapshotIdleOffset
-                        val busy = if (busyAfterFirst && n > 1) idle + 1 else idle + snapshotBusyOffset
-                        val time = JSONObject().put("idle", idle).put("busy", busy)
-                        val info = JSONObject().put("outcome", snapshotOutcome).put("time", time)
-                        if (snapshotModel != null) info.put("model", snapshotModel)
+                        val userActed = (busyAfterFirst && n > 1) || (userActsAtSnapshot != null && n >= userActsAtSnapshot)
+                        val busy = if (userActed) idle + 1 else idle + snapshotBusyOffset
+                        val time = JSONObject().put("created", timestamp - 5_000).put("updated", idle).put("idle", idle).put("busy", busy)
+                        val info = JSONObject().put("id", "ses_fixture").put("title", "Fixture").put("outcome", snapshotOutcome).put("time", time)
+                            .put("model", snapshotModel ?: JSONObject().put("providerID", "opencode").put("id", "deepseek-v4.1-flash-free"))
                         MockResponse().setBody(JSONObject().put("data", info).toString())
                     }
                     else -> MockResponse().setResponseCode(404)
@@ -288,8 +303,14 @@ class InstallerWarpTests {
         }
         service.start()
         val owner = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-        val watcher = LocalQuotaWatcher(OpenCodeServer(url = service.url("/").toString().trimEnd('/'), username = "opencode", password = "fixture-only"), warp, owner) { true }
-        fun result() = FixtureResult(posts.get(), warp.rotations.get(), warp.failed.get(), probeCreates.get(), probePrompts.get(), probePolls.get(), probeDeletes.get(), snapshots.get(), events.get(), eventPath.get())
+        val watcher = LocalQuotaWatcher(
+            OpenCodeServer(url = service.url("/").toString().trimEnd('/'), username = "opencode", password = "fixture-only"),
+            warp,
+            owner,
+            allowed = { true },
+            timing = timing,
+        )
+        fun result() = FixtureResult(posts.get(), warp.rotations.get(), warp.failed.get(), warp.waitingCalls.get(), probeCreates.get(), probePrompts.get(), probePolls.get(), probeDeletes.get(), snapshots.get(), events.get(), eventPath.get())
         try {
             watcher.start()
             withTimeout(7_000) {
@@ -311,6 +332,7 @@ class InstallerWarpTests {
         assertEquals(1, result.probeCreates)
         assertEquals(1, result.probePrompts)
         assertEquals(1, result.probeDeletes)
+        assertTrue(result.snapshots >= 3)
         val path = result.eventPath.substringAfter('?')
         assertTrue(path.contains("types=session.step.started"))
         assertTrue(path.contains("types=session.retry.scheduled"))
@@ -403,21 +425,107 @@ class InstallerWarpTests {
         assertEquals(1, result.probeDeletes)
     }
 
-    @Test fun failedProbeRotatesAgainWithinBudgetAndDoesNotResume() {
-        val result = watcherFixture(probeOutcome = "limit", waitFor = { it.failed >= 1 })
+    @Test fun limitedProbesRotateUntilNewRouteThenResumeOnce() {
+        val result = watcherFixture(probeOutcomes = listOf("limit", "limit", "ok"), waitFor = { it.posts >= 1 })
+        assertEquals(1, result.posts)
+        assertEquals(3, result.rotations)
+        assertEquals(3, result.probeCreates)
+        assertEquals(3, result.probePrompts)
+        assertEquals(3, result.probeDeletes)
+        assertEquals(0, result.failed)
+    }
+
+    @Test fun fifteenLimitedRoutesStillResume() {
+        val result = watcherFixture(probeOutcomes = List(14) { "limit" } + "ok", waitFor = { it.posts >= 1 })
+        assertEquals(1, result.posts)
+        assertEquals(15, result.rotations)
+        assertEquals(15, result.probeCreates)
+        assertEquals(15, result.probeDeletes)
+        assertEquals(1, result.waitingCalls)
+        assertEquals(0, result.failed)
+    }
+
+    @Test fun failedProbeExhaustsBudgetAndRetriesThenFails() {
+        val result = watcherFixture(
+            probeOutcomes = listOf("limit"),
+            timing = FAST_TIMING.copy(maxRotations = 3, maxRetries = 1, pauseAfterStreak = 2),
+            waitFor = { it.failed >= 1 },
+        )
+        assertEquals(0, result.posts)
+        assertEquals(6, result.rotations)
+        assertEquals(6, result.probeCreates)
+        assertEquals(6, result.probeDeletes)
+        assertEquals(2, result.waitingCalls)
+        assertEquals(1, result.failed)
+    }
+
+    @Test fun retryAfterDelayResumesWhenFailurePersisted() {
+        val result = watcherFixture(
+            probeOutcomes = listOf("limit", "limit", "ok"),
+            timing = FAST_TIMING.copy(maxRotations = 2, maxRetries = 1),
+            waitFor = { it.posts >= 1 },
+        )
+        assertEquals(1, result.posts)
+        assertEquals(3, result.rotations)
+        assertEquals(3, result.probeCreates)
+        assertEquals(3, result.probeDeletes)
+        assertEquals(0, result.failed)
+    }
+
+    @Test fun retryScheduledProbesAcrossLimitedRoutes() {
+        val result = watcherFixture(
+            eventType = "session.retry.scheduled",
+            errorType = "ProviderError",
+            status = 429,
+            message = "Too many requests",
+            probeOutcomes = listOf("limit", "ok"),
+            waitFor = { it.probeDeletes >= 2 },
+        )
         assertEquals(0, result.posts)
         assertEquals(2, result.rotations)
         assertEquals(2, result.probeCreates)
         assertEquals(2, result.probeDeletes)
-        assertTrue(result.failed >= 1)
+        assertEquals(0, result.snapshots)
+        assertEquals(0, result.failed)
     }
 
-    @Test fun retryScheduledRotatesWithoutPostingContinue() {
-        val result = watcherFixture(eventType = "session.retry.scheduled", errorType = "ProviderError", status = 429, message = "Too many requests", waitFor = { it.probeDeletes >= 1 })
+    @Test fun userMessageDuringRetryDelayCancelsResume() {
+        val result = watcherFixture(
+            probeOutcomes = listOf("limit"),
+            timing = FAST_TIMING.copy(maxRotations = 1, maxRetries = 1),
+            userActsAtSnapshot = 4,
+            waitFor = { it.snapshots >= 4 },
+        )
         assertEquals(0, result.posts)
         assertEquals(1, result.rotations)
-        assertEquals(1, result.probeCreates)
         assertEquals(1, result.probeDeletes)
-        assertEquals(0, result.snapshots)
+        assertEquals(0, result.failed)
+    }
+
+    @Test fun transientSnapshotErrorDuringRetryDoesNotPostOrCrash() {
+        val result = watcherFixture(
+            probeOutcomes = listOf("limit"),
+            timing = FAST_TIMING.copy(maxRotations = 1, maxRetries = 1),
+            snapshotStatusAt = setOf(4),
+            waitFor = { it.failed >= 1 },
+        )
+        assertEquals(0, result.posts)
+        assertEquals(1, result.rotations)
+        assertEquals(1, result.failed)
+    }
+
+    private companion object {
+        val FAST_TIMING = LocalQuotaWatcher.Timing(
+            cooldownMs = 0L,
+            pauseMs = 20L,
+            probeDelayMs = 1L,
+            probeRetryDelayMs = 5L,
+            pollIntervalMs = 1L,
+            pollAttempts = 20,
+            retryDelayMs = 25L,
+            maxRetries = 1,
+            confirmWindowMs = 500L,
+            confirmStepMs = 10L,
+        )
     }
 }

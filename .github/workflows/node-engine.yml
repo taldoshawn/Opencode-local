@@ -1,0 +1,95 @@
+name: Motor Node 24 ARM32 e WARP ARMv7
+on:
+  push:
+    branches: [codex/arm32-node-engine]
+    paths:
+      - 'app/**'
+      - 'standalone/**'
+      - '.github/workflows/node-engine.yml'
+  pull_request:
+    paths:
+      - 'app/**'
+      - 'standalone/**'
+      - '.github/workflows/node-engine.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: node-engine-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  arm32:
+    if: github.repository == 'taldoshawn/Opencode-local'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff
+        with:
+          go-version: '1.26.4'
+          cache: false
+      - name: Instalar NDK
+        run: |
+          set -euo pipefail
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'ndk;27.2.12479018' </dev/null
+          test -x "$ANDROID_HOME/ndk/27.2.12479018/toolchains/llvm/prebuilt/linux-x86_64/bin/armv7a-linux-androideabi29-clang"
+      - name: Montar bundle Node 24
+        run: |
+          set -euo pipefail
+          node --version
+          python3 standalone/local-engine/relink-node.py "$RUNNER_TEMP/engine-node"
+      - name: Smoke host do bundle
+        run: python3 standalone/local-engine/smoke-node.py "$RUNNER_TEMP/engine-node" --timeout 180
+      - name: Addon PTY N-API no host
+        run: |
+          set -euo pipefail
+          bash standalone/scripts/build-pty-addon.sh host "$RUNNER_TEMP/libocpty-host.so"
+          node standalone/tests/test_pty_addon.mjs "$RUNNER_TEMP/libocpty-host.so"
+      - name: Staging ARM32 com Node 24, PTY e WARP
+        run: |
+          set -euo pipefail
+          export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.2.12479018"
+          python3 standalone/local-engine/stage-node.py --abi armeabi-v7a --out app/src/main \
+            --bundle "$RUNNER_TEMP/engine-node" --ndk "$ANDROID_NDK_HOME"
+          bash standalone/scripts/build-warp.sh armeabi-v7a
+          python3 standalone/scripts/stage-manifest.py armeabi-v7a
+      - name: Verificar runtime ARM32
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib, importlib.util, io, pathlib
+          spec = importlib.util.spec_from_file_location("verify", "standalone/scripts/verify-apk-runtime.py")
+          verify = importlib.util.module_from_spec(spec)
+          spec.loader.exec_module(verify)
+          libs = pathlib.Path("app/src/main/jniLibs/armeabi-v7a")
+          manifest = pathlib.Path("app/src/main/assets/standalone/runtime-armeabi-v7a.properties")
+          expected = dict(line.split("=", 1) for line in manifest.read_text().splitlines())
+          assert set(expected) == verify.ARM32_RUNTIME, sorted(set(expected) ^ verify.ARM32_RUNTIME)
+          for name, digest in sorted(expected.items()):
+              data = (libs / name).read_bytes()
+              assert hashlib.sha256(data).hexdigest() == digest, name
+              verify.verify_elf(io.BytesIO(data), name, arm32=True)
+              if name in verify.WARP_LIBRARIES:
+                  verify.verify_warp_arm32(data, name)
+              else:
+                  verify.verify_node_library(data, name)
+          print("ARM32 runtime OK:", len(expected), "libraries")
+          PY
+          cat app/src/main/assets/standalone/runtime-armeabi-v7a.properties
+      - name: Publicar staging ARM32
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: node-engine-armeabi-v7a
+          path: |
+            app/src/main/jniLibs/armeabi-v7a/*.so
+            app/src/main/assets/standalone/runtime-armeabi-v7a.properties
+            app/src/main/assets/standalone/node-engine.zip
+            app/src/main/assets/standalone/node-engine.sha256
+          retention-days: 7
+          if-no-files-found: error
+          compression-level: 0

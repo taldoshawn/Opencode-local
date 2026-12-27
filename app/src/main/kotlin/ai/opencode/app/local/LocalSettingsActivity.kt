@@ -267,7 +267,7 @@ class LocalSettingsActivity : ComponentActivity() {
             return
         }
         connectPort = intent.getStringExtra("connectPort").orEmpty()
-        lifecycleScope.launch { runCatching { withContext(Dispatchers.IO) { warp } }.onSuccess { warpReady = true }.onFailure { status = getString(R.string.local_settings_error) } }
+        lifecycleScope.launch { runCatching { withContext(Dispatchers.IO) { warp.available } }.onSuccess { warpReady = it }.onFailure { status = getString(R.string.local_settings_error) } }
         responseLanguage = device.responseLanguage
         lowMemory = LocalPerformance(this).lowMemory
         project = device.project; projectConfig = device.projectConfiguration

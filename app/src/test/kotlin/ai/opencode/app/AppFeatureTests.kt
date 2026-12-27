@@ -374,13 +374,16 @@ class AppFeatureTests {
     }
 
     @Test
-    fun engineRequiresMatching64BitProcess() {
-        val arm = arrayOf("arm64-v8a")
-        assertFalse(ai.opencode.app.local.supportsLocalEngine(false, arm, "arm64-v8a"))
-        assertFalse(ai.opencode.app.local.supportsLocalEngine(false, emptyArray(), "arm64-v8a"))
-        assertFalse(ai.opencode.app.local.supportsLocalEngine(true, arm, "x86_64"))
-        assertTrue(ai.opencode.app.local.supportsLocalEngine(true, arm, "arm64-v8a"))
-        assertTrue(ai.opencode.app.local.supportsLocalEngine(true, arrayOf("x86_64"), "x86_64"))
+    fun engineSelectsRuntimeAbiForProcess() {
+        assertEquals("arm64-v8a", ai.opencode.app.local.localEngineAbi("arm64-v8a", true, arrayOf("arm64-v8a", "armeabi-v7a")))
+        assertNull(ai.opencode.app.local.localEngineAbi("arm64-v8a", true, arrayOf("armeabi-v7a")))
+        assertNull(ai.opencode.app.local.localEngineAbi("arm64-v8a", false, arrayOf("arm64-v8a")))
+        assertEquals("armeabi-v7a", ai.opencode.app.local.localEngineAbi("arm64-v8a", false, arrayOf("armeabi-v7a", "armeabi")))
+        assertNull(ai.opencode.app.local.localEngineAbi("arm64-v8a", false, arrayOf("x86")))
+        assertEquals("x86_64", ai.opencode.app.local.localEngineAbi("x86_64", true, arrayOf("x86_64")))
+        assertNull(ai.opencode.app.local.localEngineAbi("x86_64", false, arrayOf("x86_64")))
+        assertNull(ai.opencode.app.local.localEngineAbi("x86_64", true, arrayOf("arm64-v8a")))
+        assertNull(ai.opencode.app.local.localEngineAbi("arm64-v8a", true, arrayOf("x86_64")))
     }
 
     @Test
