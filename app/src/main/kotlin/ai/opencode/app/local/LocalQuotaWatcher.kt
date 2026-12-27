@@ -63,6 +63,7 @@ class LocalQuotaWatcher(
         val pollAttempts: Int = 80,
         val retryDelayMs: Long = InstallerWarpPolicy.LIMIT_RETRY_MS,
         val maxRetries: Int = InstallerWarpPolicy.LIMIT_RETRIES,
+        val limitStopStreak: Int = InstallerWarpPolicy.LIMIT_STOP_STREAK,
         val confirmWindowMs: Long = 2_500L,
         val confirmStepMs: Long = 120L,
     )
@@ -307,8 +308,10 @@ class LocalQuotaWatcher(
 
     private suspend fun rotateAndProbe(session: String): String {
         val budget = timing.maxRotations.coerceAtLeast(1)
+        val stopAfter = timing.limitStopStreak
         var rotations = 0
         var streak = 0
+        var limits = 0
         var outcome = "limit"
         while (true) {
             if (rotations >= budget) break
@@ -331,6 +334,11 @@ class LocalQuotaWatcher(
             outcome = probeRoute()
             AppLog.network.info { "WARP watcher: sonda resultado=$outcome rotações=$rotations" }
             if (outcome != "limit") break
+            limits++
+            if (stopAfter > 0 && limits >= stopAfter) {
+                AppLog.network.notice { "WARP watcher: limite em $limits rotas seguidas; aguardando nova tentativa" }
+                break
+            }
         }
         return outcome
     }

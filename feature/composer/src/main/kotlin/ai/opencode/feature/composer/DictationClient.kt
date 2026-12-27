@@ -18,21 +18,17 @@ import android.os.Handler
 import android.os.Looper
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
-import android.speech.ModelDownloadListener
 import android.speech.RecognitionListener
-import android.speech.RecognitionSupport
-import android.speech.RecognitionSupportCallback
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
-import androidx.annotation.RequiresApi
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.ReceiveChannel
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -44,7 +40,6 @@ import java.nio.ByteOrder
 import java.util.Locale
 import java.util.concurrent.Executor
 import java.util.concurrent.LinkedBlockingQueue
-import kotlin.coroutines.resume
 import kotlin.math.log10
 import kotlin.math.sqrt
 import kotlin.time.Duration.Companion.milliseconds
@@ -540,33 +535,18 @@ private class SpeechSetup(private val context: Context) {
         result
     }
 
-    /** What the recognizer supports, or nil when it can't say (dictation then tries the current language). */
-    private suspend fun support(onDevice: Boolean): RecognitionSupport? = withContext(Dispatchers.Main) {
+    /** What the recognizer supports, or null when it can't say (dictation then tries the current language). */
+    private suspend fun support(onDevice: Boolean): SpeechSupportInfo? {
         // RecognitionSupport and checkRecognitionSupport are API 33; older versions try the current language.
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return@withContext null
-        val recognizer = if (onDevice && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
-        } else {
-            SpeechRecognizer.createSpeechRecognizer(context)
-        }
-        try {
-            suspendCancellableCoroutine { continuation ->
-                recognizer.checkRecognitionSupport(
-                    Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH),
-                    mainExecutor,
-                    object : RecognitionSupportCallback {
-                        override fun onSupportResult(recognitionSupport: RecognitionSupport) {
-                            if (continuation.isActive) continuation.resume(recognitionSupport)
-                        }
-
-                        override fun onError(error: Int) {
-                            if (continuation.isActive) continuation.resume(null)
-                        }
-                    },
-                )
-            }
-        } finally {
-            recognizer.destroy()
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return null
+        return try {
+            SpeechSupportApi33.query(context, onDevice, mainExecutor)
+        } catch (cancellation: CancellationException) {
+            if (!currentCoroutineContext().isActive) throw cancellation
+            null
+        } catch (error: Throwable) {
+            AppLog.voice.notice("dictation_support_unavailable ${error::class.java.simpleName}")
+            null
         }
     }
 
@@ -579,7 +559,7 @@ private class SpeechSetup(private val context: Context) {
         try {
             when {
                 Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE ->
-                    awaitModelDownload { listener -> recognizer.triggerModelDownload(intent, mainExecutor, listener) }
+                    SpeechDownloadApi34.awaitDownload(recognizer, intent, mainExecutor)
                 // Android 13 has no download listener: request it and let awaitInstalled poll.
                 Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU -> {
                     recognizer.triggerModelDownload(intent)
@@ -629,25 +609,6 @@ private class SpeechSetup(private val context: Context) {
         val INSTALL_POLL = 1.seconds
         val INSTALL_GRACE = 15.seconds
         val INSTALL_WAIT = 5.minutes
-    }
-}
-
-/** The service can retain the listener after destroy(). Detach the waiting press even if it never calls back. */
-@RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
-internal suspend fun awaitModelDownload(trigger: (ModelDownloadListener) -> Unit): Boolean? {
-    val result = CompletableDeferred<Boolean?>(currentCoroutineContext()[Job])
-    try {
-        trigger(object : ModelDownloadListener {
-            override fun onProgress(completedPercent: Int) = Unit
-            override fun onSuccess() { result.complete(true) }
-            override fun onScheduled() { result.complete(null) }
-            override fun onError(error: Int) {
-                if (result.complete(false)) AppLog.voice.error("Couldn’t install the dictation language ($error)")
-            }
-        })
-        return result.await()
-    } finally {
-        result.cancel()
     }
 }
 

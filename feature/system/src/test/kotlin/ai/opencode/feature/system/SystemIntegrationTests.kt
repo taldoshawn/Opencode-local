@@ -7,7 +7,7 @@ import ai.opencode.feature.system.intents.ControlIntents
 import ai.opencode.feature.system.intents.OpenCodeControlKind
 import ai.opencode.feature.system.intents.SessionControlValue
 import ai.opencode.feature.system.intents.SessionEntity
-import ai.opencode.feature.system.intents.SystemSearchIndex
+import ai.opencode.feature.system.intents.SystemSearchIndexPlatform
 import ai.opencode.feature.system.intents.SystemPromptSender
 import ai.opencode.feature.system.intents.SystemQuickAction
 import ai.opencode.feature.system.intents.controlTarget
@@ -173,7 +173,7 @@ class SystemEntityQueryTests {
 
 /**
  * [SystemEntityQueryTests]' index check: Android's Spotlight item is an AppSearch
- * `GenericDocument`, built by [SystemSearchIndex.document] (Robolectric).
+ * `GenericDocument`, built by [SystemSearchIndexPlatform.document] (Robolectric).
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
@@ -182,7 +182,7 @@ class SystemEntityQueryFrameworkTests {
 
     @Test
     fun spotlightIndexesOnlyTitlesAndProjects() {
-        val document = SystemSearchIndex.document(directoryServer().sessions[0], serverKey)
+        val document = SystemSearchIndexPlatform.document(directoryServer().sessions[0], serverKey)
         assertEquals("Fix login", document.getPropertyString("name"))
         assertEquals("app", document.getPropertyString("description"))
         // No message text: only the title, the project, the link and its Open action.
@@ -552,6 +552,27 @@ class SystemPublisherTests {
             Locale.setDefault(locale)
         }
         assertEquals(8, jobs.size)
+        publishers.cancel()
+    }
+
+    @Test
+    fun aFailingJobDoesNotStopLaterPublishes() = runTest {
+        val jobs = mutableListOf<SystemIntegrationPublisher.Job>()
+        val publisher = SystemIntegrationPublisher(delay = kotlin.time.Duration.parse("20ms"), scope = publisherScope()) { job ->
+            jobs += job
+            if (jobs.size == 1) throw IllegalStateException("boom")
+        }
+        publisher.schedule(entry("a"), voiceAvailable = false)
+        advanceUntilIdle()
+        publisher.schedule(entry("b"), voiceAvailable = false)
+        advanceUntilIdle()
+        assertEquals(
+            listOf(
+                SystemIntegrationPublisher.Job.Publish(entry("a"), voiceAvailable = false),
+                SystemIntegrationPublisher.Job.Publish(entry("b"), voiceAvailable = false),
+            ),
+            jobs,
+        )
         publishers.cancel()
     }
 }

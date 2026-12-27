@@ -13,6 +13,8 @@ import ai.opencode.server.friendlyName
 import ai.opencode.server.model.OpenCodeProject
 import ai.opencode.server.model.OpenCodeSession
 import android.content.Context
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -155,7 +157,7 @@ fun List<OpenCodeSession>.hasSameDirectoryMetadata(other: List<OpenCodeSession>)
  */
 class SystemIntegrationPublisher(
     private val delay: Duration = 500.milliseconds,
-    private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
+    scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
     /** Runs one job at a time, in order. */
     perform: suspend (SystemIntegrationPublisher.Job) -> Unit,
 ) {
@@ -175,9 +177,22 @@ class SystemIntegrationPublisher(
     private val pending = HashMap<String, Pending>()
     private var last: Job? = null
     private val jobs = Channel<Job>(Channel.UNLIMITED)
+    private val guarded = CoroutineScope(scope.coroutineContext + CoroutineExceptionHandler { _, error ->
+        AppLog.app.error { "System integration failed: ${error::class.java.simpleName}" }
+    })
 
     init {
-        scope.launch { for (job in jobs) perform(job) }
+        guarded.launch {
+            for (job in jobs) {
+                try {
+                    perform(job)
+                } catch (cancellation: CancellationException) {
+                    throw cancellation
+                } catch (error: Throwable) {
+                    AppLog.app.error { "System integration job failed: ${error::class.java.simpleName}" }
+                }
+            }
+        }
     }
 
     fun schedule(server: SessionDirectory.Server, voiceAvailable: Boolean) {
@@ -185,7 +200,7 @@ class SystemIntegrationPublisher(
         val key = server.key
         synchronized(lock) {
             pending[key]?.task?.cancel()
-            val task = scope.launch {
+            val task = guarded.launch {
                 delay(delay)
                 enqueue(Job.Publish(server, voiceAvailable), key, id)
             }
@@ -218,29 +233,46 @@ internal object SystemIntegrationEffects {
         val file = SessionDirectory.file(context.filesDir)
         when (job) {
             is SystemIntegrationPublisher.Job.Publish -> {
-                var directory = SessionDirectory.loadOrEmpty(file)
+                var directory = step("load") { SessionDirectory.loadOrEmpty(file) } ?: SessionDirectory()
                 val previous = directory.servers[job.server.key]
                 if (previous != job.server || directory.currentServerKey != job.server.key) {
-                    directory = directory.publish(job.server)
-                    directory.write(file)
-                    AppLog.app.debug { "System directory published sessions=${job.server.sessions.size}" }
-                    SystemSearchIndex.index(context, job.server, previous)
+                    val published = step("publish") {
+                        directory.publish(job.server).also {
+                            it.write(file)
+                            AppLog.app.debug { "System directory published sessions=${job.server.sessions.size}" }
+                        }
+                    }
+                    if (published != null) {
+                        directory = published
+                        step("search") { SystemSearchIndex.index(context, job.server, previous) }
+                    }
                 }
-                updateControls(context, directory)
-                setQuickActions(context, SystemQuickAction.items(job.server, job.voiceAvailable))
+                step("controls") { updateControls(context, directory) }
+                step("quick actions") { setQuickActions(context, SystemQuickAction.items(job.server, job.voiceAvailable)) }
             }
             is SystemIntegrationPublisher.Job.Remove -> {
-                HomeWidgetStore.update(context) { it.removeServer(job.key) }
-                var directory = SessionDirectory.load(file) ?: return
-                val wasCurrent = directory.currentServerKey == job.key
-                directory = directory.removeServer(job.key)
-                directory.write(file)
-                updateControls(context, directory)
-                SystemSearchIndex.remove(context, job.key)
-                if (wasCurrent) setQuickActions(context, emptyList())
+                step("widgets") { HomeWidgetStore.update(context) { it.removeServer(job.key) } }
+                val loaded = step("load") { SessionDirectory.load(file) } ?: return
+                val wasCurrent = loaded.currentServerKey == job.key
+                val directory = step("publish") {
+                    loaded.removeServer(job.key).also { it.write(file) }
+                } ?: return
+                step("controls") { updateControls(context, directory) }
+                step("search") { SystemSearchIndex.remove(context, job.key) }
+                if (wasCurrent) step("quick actions") { setQuickActions(context, emptyList()) }
             }
         }
     }
+
+    private suspend fun <T> step(what: String, block: suspend () -> T): T? =
+        try {
+            block()
+        } catch (cancellation: CancellationException) {
+            throw cancellation
+        } catch (error: Throwable) {
+            AppLog.app.error { "System integration $what failed: ${error::class.java.simpleName}" }
+            null
+        }
 
     /**
      * Brings the controls' copy in line (written on first publish too, so an upgrade fills it)

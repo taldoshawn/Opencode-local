@@ -187,6 +187,23 @@ class OpenCodeEventDecodingTests {
     }
 
     @Test
+    fun probeSessionFramesAreDropped() {
+        val probe = "ses_probeAlpha"
+        val frames = listOf(
+            """{"type":"session.created","data":{"sessionID":"$probe","projectID":"p","location":{"directory":"/p"},"slug":"s","version":"2"}}""",
+            """{"type":"session.execution.started","data":{"sessionID":"$probe"}}""",
+            """{"type":"session.text.delta","data":{"sessionID":"$probe","assistantMessageID":"msg_1","ordinal":0,"delta":"x"}}""",
+            """{"type":"rpc.opencode.goal.changed","data":{"sessionID":"$probe","goal":null}}""",
+            """{"type":"experimental.job.updated","data":{"info":{"kind":"codemode","id":"j5","sessionID":"$probe","status":"running","time":{"started":7}}}}""",
+            """{"type":"form.created","data":{"form":{"sessionID":"$probe"}}}""",
+        )
+        for (frame in frames) assertNull(decodeStreamFrame(frame))
+        assertTrue(IpProbeSession.matches(probe))
+        assertFalse(IpProbeSession.matches("ses_alpha"))
+        assertFalse(IpProbeSession.matches(null))
+    }
+
+    @Test
     fun streamFramesDecodeOnceAndThrowOnServerFailure() {
         // The bytes after `data:` keep their leading space; JSON tolerates it.
         val frame = """ {"type":"session.text.delta","data":{"sessionID":"s","assistantMessageID":"m","ordinal":0,"delta":"Hi"}}"""

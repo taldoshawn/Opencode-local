@@ -58,6 +58,7 @@ class InstallerWarpTests {
         assertEquals(50, InstallerWarpPolicy.attempts(99))
         assertEquals(180000L, InstallerWarpPolicy.LIMIT_RETRY_MS)
         assertEquals(3, InstallerWarpPolicy.LIMIT_RETRIES)
+        assertEquals(3, InstallerWarpPolicy.LIMIT_STOP_STREAK)
         assertEquals(3_000L, InstallerWarpPolicy.COOLDOWN_MS)
         assertEquals(10, InstallerWarpPolicy.PAUSE_AFTER_STREAK)
         assertEquals(180000L, InstallerWarpPolicy.PAUSE_MS)
@@ -435,14 +436,18 @@ class InstallerWarpTests {
         assertEquals(0, result.failed)
     }
 
-    @Test fun fifteenLimitedRoutesStillResume() {
-        val result = watcherFixture(probeOutcomes = List(14) { "limit" } + "ok", waitFor = { it.posts >= 1 })
-        assertEquals(1, result.posts)
-        assertEquals(15, result.rotations)
-        assertEquals(15, result.probeCreates)
-        assertEquals(15, result.probeDeletes)
-        assertEquals(1, result.waitingCalls)
-        assertEquals(0, result.failed)
+    @Test fun persistentLimitedRoutesStopEarlyAndRetryLater() {
+        val result = watcherFixture(
+            probeOutcomes = List(14) { "limit" } + "ok",
+            timing = FAST_TIMING.copy(maxRotations = 15, maxRetries = 1),
+            waitFor = { it.failed >= 1 },
+        )
+        assertEquals(0, result.posts)
+        assertEquals(6, result.rotations)
+        assertEquals(6, result.probeCreates)
+        assertEquals(6, result.probeDeletes)
+        assertEquals(0, result.waitingCalls)
+        assertEquals(1, result.failed)
     }
 
     @Test fun failedProbeExhaustsBudgetAndRetriesThenFails() {

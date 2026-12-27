@@ -8,6 +8,7 @@ import ai.opencode.feature.system.SessionDirectory
 import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.Intent
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -44,7 +45,10 @@ internal object HomeWidgetStore {
             }
             next != old
         }
-        if (changed) HomeWidgets.redraw(context)
+        if (changed) {
+            runCatching { HomeWidgets.redraw(context) }
+                .onFailure { AppLog.app.error { "Couldn’t redraw widgets: ${it::class.java.simpleName}" } }
+        }
     }
 
     private fun file(context: Context): File = File(context.filesDir, FILE_NAME)
@@ -69,7 +73,7 @@ internal object HomeWidgetStore {
 
 /** The redesigned home-screen widgets as a group: every receiver in this package. */
 object HomeWidgets {
-    private val PACKAGE = HomeWidgets::class.java.packageName + "."
+    private const val PACKAGE = "ai.opencode.feature.system.widgets.home."
 
     /** Asks every placed widget to draw again, whether or not its process was alive to see the change. */
     fun redraw(context: Context) {
@@ -110,13 +114,19 @@ private class HomeWidgetPublisher(private val context: Context) {
     @Synchronized
     fun schedule(serverKey: String, sessions: List<HomeWidgetData.Session>) {
         pending = serverKey to sessions
-        if (job != null) return
+        if (job?.isActive == true) return
         job = scope.launch {
             while (true) {
                 val (key, list) = take() ?: return@launch
                 // Whole minutes, so a list that only got older isn't saved and drawn again.
                 val now = System.currentTimeMillis() / MINUTE * MINUTE
-                HomeWidgetStore.update(context) { it.published(key, list, now) }
+                try {
+                    HomeWidgetStore.update(context) { it.published(key, list, now) }
+                } catch (cancellation: CancellationException) {
+                    throw cancellation
+                } catch (error: Throwable) {
+                    AppLog.app.error { "Couldn’t publish widgets: ${error::class.java.simpleName}" }
+                }
                 delay(INTERVAL)
             }
         }

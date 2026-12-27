@@ -2,6 +2,7 @@ package ai.opencode.server.live
 
 import ai.opencode.core.log.AppLog
 import ai.opencode.core.strings.localized
+import ai.opencode.server.IpProbeSession
 import ai.opencode.server.OpenCodeClientError
 import ai.opencode.server.OpenCodeServer
 import ai.opencode.server.R
@@ -49,8 +50,8 @@ internal suspend fun requestHomeSnapshot(server: OpenCodeServer): OpenCodeHomeSn
             val projectPayloads = projects.await().getOrThrow()
             val sessionPayload = sessions.await().getOrThrow()
             // A server that ignores `archived=false` still lists them.
-            val roots = sessionPayload.data.map(::session).filterNot { it.isArchived }
-            val activeIDs = active.await().getOrThrow().data.keys
+            val roots = sessionPayload.data.map(::session).filterNot { it.isArchived || IpProbeSession.matches(it.id) }
+            val activeIDs = active.await().getOrThrow().data.keys.filterNotTo(LinkedHashSet()) { IpProbeSession.matches(it) }
             val parents = cachedActiveSessionParents(server, activeIDs, roots.map { it.id })
             OpenCodeHomeSnapshot(
                 projects = projectPayloads.map { it.project() },
@@ -93,6 +94,7 @@ private fun cachedActiveSessionParents(server: OpenCodeServer, activeIDs: Set<St
 }
 
 internal suspend fun lookupSession(server: OpenCodeServer, id: String): OpenCodeSession? {
+    if (IpProbeSession.matches(id)) return null
     val key = server.persistenceID
     val cache = OpenCodeReadCache.shared
     return NetworkRetry.run(
@@ -133,18 +135,19 @@ internal suspend fun lookupSession(server: OpenCodeServer, id: String): OpenCode
  * answer is kept as it lands.
  */
 internal suspend fun requestActiveSessionParents(server: OpenCodeServer, activeIDs: Set<String>, roots: List<String>): Map<String, String> {
+    val active = activeIDs.filterNotTo(LinkedHashSet()) { IpProbeSession.matches(it) }
     val key = server.persistenceID
     val cache = OpenCodeReadCache.shared
     val known = cache.sessionParents(key).toMutableMap()
     for (root in roots) {
-        if (root in activeIDs && known[root] == null) cache.storeSessionParent(null, root, key)
+        if (root in active && known[root] == null) cache.storeSessionParent(null, root, key)
         known[root] = KnownParent(null)
     }
     val fetched = HashSet<String>()
     while (true) {
         val parents = LinkedHashMap<String, String>()
         val unknown = HashSet<String>()
-        for (start in activeIDs) {
+        for (start in active) {
             var id = start
             val seen = HashSet<String>()
             while (seen.add(id)) {
@@ -215,6 +218,7 @@ internal suspend fun requestSessionFamily(server: OpenCodeServer, root: OpenCode
                         if (sessions.size >= 100) break
                         val payload = page.await().getOrThrow()
                         for (child in payload.data.map(::session)) {
+                            if (IpProbeSession.matches(child.id)) continue
                             if (visited.add(child.id)) {
                                 sessions += child
                                 queue += child.id
@@ -224,7 +228,7 @@ internal suspend fun requestSessionFamily(server: OpenCodeServer, root: OpenCode
                     if (sessions.size >= 100) coroutineContext.cancelChildren()
                 }
             }
-            val activeIDs = active.await().getOrThrow().data.keys
+            val activeIDs = active.await().getOrThrow().data.keys.filterNotTo(LinkedHashSet()) { IpProbeSession.matches(it) }
             val running = activeDescendants(server, sessions, activeIDs)
             OpenCodeSessionFamily(sessions + running, activeIDs)
         }

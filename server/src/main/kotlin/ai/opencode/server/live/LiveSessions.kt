@@ -3,6 +3,7 @@ package ai.opencode.server.live
 import ai.opencode.core.dependencies.Clock
 import ai.opencode.core.dependencies.dependency
 import ai.opencode.core.strings.localized
+import ai.opencode.server.IpProbeSession
 import ai.opencode.server.OpenCodeClientError
 import ai.opencode.server.OpenCodeServer
 import ai.opencode.server.R
@@ -67,6 +68,7 @@ internal suspend fun requestWaitForIdle(server: OpenCodeServer, sessionID: Strin
 }
 
 internal suspend fun requestIsSessionActive(server: OpenCodeServer, sessionID: String): Boolean {
+    if (IpProbeSession.matches(sessionID)) return false
     val active = request<DataPayload<Map<String, ActiveSessionPayload>>>("/api/session/active", server = server)
     return active.data[sessionID] != null
 }
@@ -106,6 +108,7 @@ internal suspend fun requestSessionPage(
     val sessions = mutableListOf<OpenCodeSession>()
     for (item in payload.data) {
         val session = session(item)
+        if (IpProbeSession.matches(session.id)) continue
         if (!session.isArchived && session.parentID == null) sessions += session
     }
     // An empty page ends the list even if the server offers another cursor.
@@ -126,7 +129,7 @@ private suspend fun requestRootSessions(
     val query = mutableListOf("parentID" to "null", "archived" to "false", "order" to "desc", "limit" to limit.toString())
     if (includeEmptySearch || search.isNotEmpty()) query += "search" to search
     return request<DataPayload<List<SessionPayload>>>("/api/session", query = query, server = server)
-        .data.map(::session).filterNot { it.isArchived }
+        .data.map(::session).filterNot { it.isArchived || IpProbeSession.matches(it.id) }
 }
 
 /** Desktop's Archived list and its search: archived root sessions, newest first. */
@@ -134,10 +137,15 @@ internal suspend fun requestArchivedSessions(server: OpenCodeServer, search: Str
     val query = mutableListOf("parentID" to "null", "archived" to "true", "order" to "desc", "limit" to limit.toString())
     if (search.isNotEmpty()) query += "search" to search
     return request<DataPayload<List<SessionPayload>>>("/api/session", query = query, server = server).data.map(::session)
+        .filterNot { IpProbeSession.matches(it.id) }
 }
 
-internal suspend fun requestGetSession(server: OpenCodeServer, sessionID: String): OpenCodeSession =
-    session(request<DataPayload<SessionPayload>>("/api/session/$sessionID", server = server).data)
+internal suspend fun requestGetSession(server: OpenCodeServer, sessionID: String): OpenCodeSession {
+    if (IpProbeSession.matches(sessionID)) {
+        throw OpenCodeClientError(localized(R.string.server_error_http_status, 404), statusCode = 404)
+    }
+    return session(request<DataPayload<SessionPayload>>("/api/session/$sessionID", server = server).data)
+}
 
 @Serializable private data class TitleBody(val title: String)
 @Serializable private data class DirectoryBody(val directory: String)

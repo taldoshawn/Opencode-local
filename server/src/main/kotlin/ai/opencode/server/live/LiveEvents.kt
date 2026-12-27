@@ -15,6 +15,7 @@ import ai.opencode.server.EventBatcherHooks
 import ai.opencode.server.EventEmission
 import ai.opencode.server.EventStreamFocusClient
 import ai.opencode.server.EventStreamOverflow
+import ai.opencode.server.IpProbeSession
 import ai.opencode.server.OpenCodeClientError
 import ai.opencode.server.OpenCodeLiveContentEvent
 import ai.opencode.server.OpenCodeServer
@@ -488,7 +489,9 @@ internal fun decodeStreamFrame(text: String): OpenCodeServerEvent? {
 private fun decodeJobUpdated(element: JsonElement?): OpenCodeServerEvent? {
     val info = (element as? JsonObject)?.get("info") ?: return null
     return try {
-        OpenCodeServerEvent.JobUpdated(WireJson.decodeFromJsonElement(JobInfo.serializer(), info).job())
+        val job = WireJson.decodeFromJsonElement(JobInfo.serializer(), info)
+        if (IpProbeSession.matches(job.sessionID)) return null
+        OpenCodeServerEvent.JobUpdated(job.job())
     } catch (_: Exception) {
         null
     }
@@ -499,6 +502,7 @@ private fun decodeJobUpdated(element: JsonElement?): OpenCodeServerEvent? {
 private fun decodeGoalChanged(element: JsonElement?): OpenCodeServerEvent? =
     try {
         val payload = WireJson.decodeFromJsonElement(GoalChangedPayload.serializer(), element ?: return null)
+        if (IpProbeSession.matches(payload.sessionID)) return null
         OpenCodeServerEvent.GoalChanged(payload.sessionID, payload.goal?.goal())
     } catch (_: Exception) {
         null
@@ -508,6 +512,7 @@ private fun decodePayload(element: JsonElement): EventPayload? =
     try { WireJson.decodeFromJsonElement(EventPayload.serializer(), element) } catch (_: Exception) { null }
 
 private fun serverEvent(type: String, data: EventPayload?): OpenCodeServerEvent? {
+    if (IpProbeSession.matches(data?.sessionID)) return null
     fun content(make: (String) -> OpenCodeLiveContentEvent): OpenCodeServerEvent? {
         val sessionID = data?.sessionID ?: return null
         val messageID = data.assistantMessageID ?: return null
@@ -640,7 +645,7 @@ private fun serverEvent(type: String, data: EventPayload?): OpenCodeServerEvent?
         "session.compaction.ended", "session.compaction.failed", "session.shell.started", "session.shell.ended",
         -> data?.sessionID?.let(OpenCodeServerEvent::MessageInvalidated)
         "permission.asked", "form.created" -> {
-            val id = data?.sessionID ?: data?.form?.sessionID ?: return null
+            val id = data?.sessionID ?: data?.form?.sessionID?.takeUnless(IpProbeSession::matches) ?: return null
             if (id == "global") null else OpenCodeServerEvent.AttentionChanged(id)
         }
         "permission.replied", "form.replied", "form.cancelled" ->

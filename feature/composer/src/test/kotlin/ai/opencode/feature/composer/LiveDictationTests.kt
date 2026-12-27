@@ -181,7 +181,7 @@ class LiveDictationTests {
         val fake = Fake { install ->
             if (!install) throw DictationModelNotInstalled()
             activeInstalls++
-            try { awaitModelDownload { listeners += it } } finally { activeInstalls-- }
+            try { SpeechDownloadApi34.awaitModelDownload { listeners += it } } finally { activeInstalls-- }
         }
         val dictation = LiveDictation(fake.engine, StandardTestDispatcher(testScheduler))
         val (first, stream) = press(dictation)
@@ -216,7 +216,7 @@ class LiveDictationTests {
     @Test fun aFallbacksPartialWordsSurviveTheSharedStopDeadline() = runTest {
         lateinit var download: ModelDownloadListener
         val fake = Fake(finishes = false, isInstallFallback = true) { install ->
-            if (install) awaitModelDownload { download = it }
+            if (install) SpeechDownloadApi34.awaitModelDownload { download = it }
         }
         val dictation = LiveDictation(fake.engine, StandardTestDispatcher(testScheduler))
         val (press, stream) = press(dictation)
