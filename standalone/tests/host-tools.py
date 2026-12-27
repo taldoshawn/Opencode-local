@@ -696,14 +696,21 @@ try:
                          if len([m for m in r['messages'] if m['role'] == 'tool']) == 5)
             assert any('ANDROID_COORDINATOR_SUPPLEMENT_123' in str(m.get('content'))
                        for r in requests if r not in child_requests for m in r.get('messages', []) if m.get('role') == 'system')
-            # Inspect each real provider request issued by the two delegated sessions.
+            # Inspect each real provider request issued by the five delegated sessions.
             markers = ('ANDROID_COORDINATOR_SUPPLEMENT_123', 'GLOBAL_RULE_FIXTURE_314', 'RULE_FIXTURE_058')
             own_markers = {'audit': 'ANDROID_REVIEW_SUPPLEMENT_456', 'chat': 'ANDROID_INVESTIGATOR_SUPPLEMENT_789'}
+            tester_marker = 'Proponha casos de teste reproduzíveis'
             for r in child_requests:
                 system = '\n'.join(str(m.get('content')) for m in r.get('messages', []) if m.get('role') == 'system')
                 assert all(marker in system for marker in markers), (r['model'], system)
-                assert own_markers[r['model']] in system, (r['model'], system)
-                assert all(marker not in system for model, marker in own_markers.items() if model != r['model']), r['model']
+                if tester_marker in system:
+                    # The fixture leaves android-tester without its own model, so it inherits chat, but
+                    # it must keep its tester prompt without the investigator supplement.
+                    assert r['model'] == 'chat', r['model']
+                    assert all(marker not in system for marker in own_markers.values()), r['model']
+                else:
+                    assert own_markers[r['model']] in system, (r['model'], system)
+                    assert all(marker not in system for model, marker in own_markers.items() if model != r['model']), r['model']
                 assert 'Só você edita arquivos e executa testes' not in system, r['model']
                 assert 'ANDROID_COLLIDED_CUSTOM_PROMPT_321' not in system, r['model']
                 assert system.count('ANDROID_COORDINATOR_SUPPLEMENT_123') == 1, r['model']
