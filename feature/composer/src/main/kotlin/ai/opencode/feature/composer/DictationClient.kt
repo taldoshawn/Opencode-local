@@ -263,10 +263,30 @@ class DictationEngine(
                     AudioSessionGeneration.value
                 },
                 sessionOwner = { AudioSessionGeneration.value },
-                startCapture = { input, onEvent -> LiveCapture.start(context, audio, input, onEvent) },
+                startCapture = { input, onEvent ->
+                    // Android 13+ injects the app's audio into the recognizer; older ones record the mic themselves.
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        LiveCapture.start(context, audio, input, onEvent)
+                    } else {
+                        RecognizerCapture.start(audio)
+                    }
+                },
                 releaseSession = { end, owner -> audio.release(end, owner) },
                 loadModel = { install -> speech.loadedModel(install).model() },
             )
+        }
+    }
+}
+
+/**
+ * Android 10-12 recognizers capture the microphone through their own service (no audio injection).
+ * Keep the audio session bookkeeping without opening an AudioRecord that would starve the service.
+ */
+internal object RecognizerCapture {
+    fun start(audio: DictationAudio): DictationCapture {
+        val id = audio.activate()
+        return DictationCapture(DictationAudioFormat(sampleRate = 16_000, channelCount = 1)) {
+            audio.recordingStopped(id)
         }
     }
 }
@@ -479,7 +499,7 @@ private class SpeechSetup(private val context: Context) {
     suspend fun loadedModel(install: Boolean): LoadedSpeech {
         val (language, onDevice, isInstallFallback) = setup(install)
         return withContext(Dispatchers.Main) {
-            val recognizer = if (onDevice) {
+            val recognizer = if (onDevice && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
             } else {
                 SpeechRecognizer.createSpeechRecognizer(context)
@@ -494,7 +514,10 @@ private class SpeechSetup(private val context: Context) {
      */
     private suspend fun setup(install: Boolean): Language = mutex.withLock {
         resolved?.let { return it }
-        val onDevice = withContext(Dispatchers.Main) { SpeechRecognizer.isOnDeviceRecognitionAvailable(context) }
+        val onDevice = withContext(Dispatchers.Main) {
+            // isOnDeviceRecognitionAvailable is API 31; Android 10-11 use the system recognizer.
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && SpeechRecognizer.isOnDeviceRecognitionAvailable(context)
+        }
         val available = withContext(Dispatchers.Main) { SpeechRecognizer.isRecognitionAvailable(context) }
         if (!onDevice && !available) throw DictationError.LocaleUnsupported()
         val support = withTimeoutOrNull(INSTALL_WAIT) { support(onDevice) }
@@ -519,7 +542,13 @@ private class SpeechSetup(private val context: Context) {
 
     /** What the recognizer supports, or nil when it can't say (dictation then tries the current language). */
     private suspend fun support(onDevice: Boolean): RecognitionSupport? = withContext(Dispatchers.Main) {
-        val recognizer = if (onDevice) SpeechRecognizer.createOnDeviceSpeechRecognizer(context) else SpeechRecognizer.createSpeechRecognizer(context)
+        // RecognitionSupport and checkRecognitionSupport are API 33; older versions try the current language.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return@withContext null
+        val recognizer = if (onDevice && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
+        } else {
+            SpeechRecognizer.createSpeechRecognizer(context)
+        }
         try {
             suspendCancellableCoroutine { continuation ->
                 recognizer.checkRecognitionSupport(
@@ -543,15 +572,20 @@ private class SpeechSetup(private val context: Context) {
 
     /** Downloads the on-device model for [language]: true installed, null scheduled, false when it won't be there. */
     private suspend fun install(language: String): Boolean? = withContext(Dispatchers.Main) {
+        // On-device creation is API 31 and model downloads start at API 33.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return@withContext null
         val recognizer = SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).putExtra(RecognizerIntent.EXTRA_LANGUAGE, language)
         try {
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            when {
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE ->
+                    awaitModelDownload { listener -> recognizer.triggerModelDownload(intent, mainExecutor, listener) }
                 // Android 13 has no download listener: request it and let awaitInstalled poll.
-                recognizer.triggerModelDownload(intent)
-                null
-            } else {
-                awaitModelDownload { listener -> recognizer.triggerModelDownload(intent, mainExecutor, listener) }
+                Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU -> {
+                    recognizer.triggerModelDownload(intent)
+                    null
+                }
+                else -> null
             }
         } finally {
             recognizer.destroy()
@@ -632,7 +666,13 @@ private class LoadedSpeech(
 
     fun model(): DictationModel = DictationModel(
         start = { input, format -> withContext(Dispatchers.Main) { start(input, format) } },
-        finish = { done.await() },
+        finish = {
+            // Android 10-12 have no audio injection: stop the service's mic to flush the last words.
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+                withContext(Dispatchers.Main) { if (!destroyed) runCatching { recognizer.stopListening() } }
+            }
+            done.await()
+        },
         isInstallFallback = isInstallFallback,
         cancel = {
             withContext(Dispatchers.Main) {
@@ -646,23 +686,29 @@ private class LoadedSpeech(
     private fun start(input: DictationInput, format: DictationAudioFormat): ReceiveChannel<DictationResult> {
         val channel = Channel<DictationResult>(Channel.UNLIMITED)
         results = channel
-        val (read, write) = ParcelFileDescriptor.createPipe().let { it[0] to it[1] }
-        readEnd = read
-        val writer = PipeWriter(write).also { this.writer = it }
-        recognizer.setRecognitionListener(Listener(channel))
+        // EXTRA_AUDIO_SOURCE and the segmented session are API 33; older recognizers capture the mic directly.
+        val injects = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             .putExtra(RecognizerIntent.EXTRA_LANGUAGE, language)
             .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
             .putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
-            .putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE, read)
-            .putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_CHANNEL_COUNT, 1)
-            .putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_ENCODING, AudioFormat.ENCODING_PCM_16BIT)
-            .putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_SAMPLING_RATE, TARGET.sampleRate)
-            // One session for the whole recording: it ends with the audio.
-            .putExtra(RecognizerIntent.EXTRA_SEGMENTED_SESSION, RecognizerIntent.EXTRA_AUDIO_SOURCE)
+        var writer: PipeWriter? = null
+        if (injects) {
+            val (read, write) = ParcelFileDescriptor.createPipe().let { it[0] to it[1] }
+            readEnd = read
+            writer = PipeWriter(write).also { this.writer = it }
+            intent
+                .putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE, read)
+                .putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_CHANNEL_COUNT, 1)
+                .putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_ENCODING, AudioFormat.ENCODING_PCM_16BIT)
+                .putExtra(RecognizerIntent.EXTRA_AUDIO_SOURCE_SAMPLING_RATE, TARGET.sampleRate)
+                // One session for the whole recording: it ends with the audio.
+                .putExtra(RecognizerIntent.EXTRA_SEGMENTED_SESSION, RecognizerIntent.EXTRA_AUDIO_SOURCE)
+        }
+        recognizer.setRecognitionListener(Listener(channel))
         recognizer.startListening(intent)
-        input.connect(BufferConverter(format, TARGET), writer)
+        if (writer != null) input.connect(BufferConverter(format, TARGET), writer)
         return channel
     }
 

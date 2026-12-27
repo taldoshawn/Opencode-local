@@ -16,7 +16,6 @@ import kotlinx.coroutines.ensureActive
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
-import android.os.Environment
 import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import android.provider.Settings
@@ -150,6 +149,10 @@ class LocalSettingsActivity : ComponentActivity() {
         status = getString(if (granted) R.string.local_settings_granted else R.string.local_settings_denied)
     }
     private val nearby = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        status = getString(if (granted) R.string.local_settings_granted else R.string.local_settings_denied)
+    }
+    private val storage = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        refreshAccess()
         status = getString(if (granted) R.string.local_settings_granted else R.string.local_settings_denied)
     }
     private val folder = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
@@ -291,7 +294,7 @@ class LocalSettingsActivity : ComponentActivity() {
         }
     }
     private fun refreshAccess() {
-        storageGranted = (android.os.Build.VERSION.SDK_INT >= 30 && Environment.isExternalStorageManager())
+        storageGranted = LocalAccessSettings.allFilesGranted(this)
         grants = contentResolver.persistedUriPermissions.filter { it.isReadPermission }.map { it.uri }
     }
     private var manualTask by mutableStateOf<kotlinx.coroutines.Job?>(null)
@@ -544,12 +547,11 @@ class LocalSettingsActivity : ComponentActivity() {
                                             }
                                         }
                                         0 -> {
-                                            if (android.os.Build.VERSION.SDK_INT >= 30) {
-                                                SettingsRow(title = getString(R.string.local_settings_all_files), symbol = null, value = getString(if (storageGranted) R.string.local_settings_granted else R.string.local_settings_denied))
-                                                Note(R.string.local_settings_all_files_note)
-                                                Action(R.string.local_settings_grant_storage) {
-                                                    LocalAccessSettings.openAllFilesSettings(this@LocalSettingsActivity)
-                                                }
+                                            SettingsRow(title = getString(R.string.local_settings_all_files), symbol = null, value = getString(if (storageGranted) R.string.local_settings_granted else R.string.local_settings_denied))
+                                            Note(R.string.local_settings_all_files_note)
+                                            Action(R.string.local_settings_grant_storage) {
+                                                if (android.os.Build.VERSION.SDK_INT >= 30) LocalAccessSettings.openAllFilesSettings(this@LocalSettingsActivity)
+                                                else storage.launch(android.Manifest.permission.WRITE_EXTERNAL_STORAGE)
                                             }
                                             Action(R.string.local_settings_app_permissions) { launchSettings(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:$packageName"))) }
                                             if (android.os.Build.VERSION.SDK_INT >= 33) Action(R.string.local_settings_notifications) { notifications.launch(Manifest.permission.POST_NOTIFICATIONS) }

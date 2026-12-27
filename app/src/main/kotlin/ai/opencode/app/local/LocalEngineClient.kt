@@ -33,6 +33,20 @@ import java.security.SecureRandom
 import java.util.Base64
 import java.util.Properties
 
+private val SECRET_KEY = Regex("(?i)authorization|token|secret|passw|api[-_]?key|cookie|credential|private[-_]?key|access[-_]?key|session[-_]?id")
+private val SECRET_SCOPES = setOf("headers", "env", "environment", "credentials", "auth")
+private const val AGENT_PLUGIN_ID = "opencode.config.agent"
+
+private fun ByteArray.containsAscii(token: String): Boolean {
+    val needle = token.toByteArray(Charsets.US_ASCII)
+    if (needle.size > size) return false
+    outer@ for (i in 0..size - needle.size) {
+        for (j in needle.indices) if (this[i + j] != needle[j]) continue@outer
+        return true
+    }
+    return false
+}
+
 fun OpenCodeServer.isManagedLocalEngine(): Boolean =
     persistenceID == "opencode-standalone-local-v1"
 
@@ -120,10 +134,10 @@ private class EngineOwner(private val context: Context) {
             when (value) {
                 is JSONObject -> value.keys().forEach { key ->
                     val item = value.opt(key)
-                    if (item is String && (secretScope || Regex("(?i)authorization|token|secret|passw|api[-_]?key|cookie|credential|private[-_]?key|access[-_]?key|session[-_]?id").containsMatchIn(key))) {
+                    if (item is String && (secretScope || SECRET_KEY.containsMatchIn(key))) {
                         secrets.add(item)
                         secrets.add(item.substringAfter(' '))
-                    } else visit(item,depth+1,secretScope || key.lowercase() in setOf("headers","env","environment","credentials","auth"))
+                    } else visit(item,depth+1,secretScope || key.lowercase() in SECRET_SCOPES)
                 }
                 is org.json.JSONArray -> for (i in 0 until value.length()) visit(value.opt(i),depth+1,secretScope)
             }
@@ -140,7 +154,7 @@ private class EngineOwner(private val context: Context) {
             val now = android.os.SystemClock.elapsedRealtime()
             if (now - lastProbeAt < 15_000L) return@withLock
             lastProbeAt = now
-            runCatching { MemoryBudget.refresh(context) }
+            runCatching { MemoryBudget.refresh(context, enginePid = pid()) }
             val auth = "Basic " + Base64.getEncoder().encodeToString("opencode:${server.password}".toByteArray())
             val code = try { probe(URL("${server.url}/api/info"), auth, 2000) }
                 catch (_: java.io.IOException) { null }
@@ -441,21 +455,24 @@ private class EngineOwner(private val context: Context) {
     private suspend fun awaitAgentPlugin(server: OpenCodeServer, authorization: String, emulatedTest: Boolean) = withTimeout(if (emulatedTest) 180000L else 45000L) {
         while (true) {
             val connection = URL("${server.url}/api/plugin").openConnection(Proxy.NO_PROXY) as HttpURLConnection
-            val plugins = try {
+            val payload = try {
                 connection.connectTimeout = 5000; connection.readTimeout = if (emulatedTest) 90000 else 15000
                 connection.setRequestProperty("Authorization", authorization)
                 check(connection.responseCode == 200) { "Agent plugin inventory unavailable" }
                 val bytes = connection.inputStream.use { it.readUpToCompat(2 * 1024 * 1024 + 1) }
                 require(bytes.size <= 2 * 1024 * 1024)
-                JSONObject(bytes.toString(Charsets.UTF_8)).getJSONArray("data")
+                bytes
             } catch (_: java.net.SocketTimeoutException) {
                 // GET is idempotent. A cold config plugin may take longer than one probe.
                 delay(500)
                 continue
             } finally { connection.disconnect() }
+            // While the plugin boots the inventory usually lacks it: skip decoding the JSON body.
+            if (!payload.containsAscii(AGENT_PLUGIN_ID)) { delay(250); continue }
+            val plugins = JSONObject(payload.toString(Charsets.UTF_8)).getJSONArray("data")
             for (i in 0 until plugins.length()) {
                 val plugin = plugins.getJSONObject(i)
-                if (plugin.optString("id") == "opencode.config.agent") {
+                if (plugin.optString("id") == AGENT_PLUGIN_ID) {
                     check(plugin.getJSONObject("state").getString("status") == "active") { "Native agent configuration plugin failed" }
                     return@withTimeout
                 }

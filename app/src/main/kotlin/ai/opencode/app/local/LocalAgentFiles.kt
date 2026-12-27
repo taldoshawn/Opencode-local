@@ -131,7 +131,6 @@ class LocalAgentFiles(private val files: LocalFiles) {
                 val orchestration = JSONObject()
                     .put("mode", Mode.Primary.wireValue)
                     .put("permissions", delegation)
-                    .put("steps", 28)
                     .put("description", "Orquestrador · coordena especialistas, implementa e verifica")
                     .put("system", appendPrompt(coordinatorPrompt(specialists.keys), sharedPrompt))
                 output.write(JSONObject.quote(coordinator) + ":" + literalConfig(orchestration))
@@ -180,7 +179,8 @@ class LocalAgentFiles(private val files: LocalFiles) {
 
     private fun specialistSpec(role: String): JSONObject {
         val purpose = specialistPurposes.getValue(role)
-        val spec = reviewer().put("steps", 6)
+        // No "steps" cap: the engine only forces a text-only response when the field is set.
+        val spec = reviewer()
         if (purpose != null) spec.put("description", purpose)
             .put("system", purpose + " Somente leitura. Devolva evidência e próximos passos em até 600 tokens. Não delegue.")
         return spec

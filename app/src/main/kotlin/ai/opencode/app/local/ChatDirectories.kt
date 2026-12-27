@@ -10,7 +10,13 @@ import ai.opencode.server.model.OpenCodeProject
 
 /** Chat roots are opaque siblings, never a shared checkout. Existing chats are not moved. */
 internal class ChatDirectories(context: Context) {
+    private val appContext = context.applicationContext
     private val prefs = context.getSharedPreferences("chat-roots-v1", Context.MODE_PRIVATE)
+    // Android 11+ grants shared storage with All files access; Android 10 (API 29) uses legacy storage and WRITE_EXTERNAL_STORAGE.
+    private fun externalReady(): Boolean =
+        if (android.os.Build.VERSION.SDK_INT >= 30) Environment.isExternalStorageManager()
+        else appContext.checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE) ==
+            android.content.pm.PackageManager.PERMISSION_GRANTED
     private val privateRoot = File(context.noBackupFilesDir,"standalone/projects").canonicalFile
     val vault = ai.opencode.server.project.ProjectVault(context.noBackupFilesDir.resolve("standalone"))
     private val marker = Regex("oc-chat-[a-f0-9]{32}")
@@ -23,7 +29,7 @@ internal class ChatDirectories(context: Context) {
     }
     private fun parentFor(tree: Uri): File {
         require(tree.authority == "com.android.externalstorage.documents") { "Selecione o armazenamento interno." }
-        check((android.os.Build.VERSION.SDK_INT >= 30 && Environment.isExternalStorageManager())) { "Ative o acesso a arquivos em Armazenamento ou use Importar cópia." }
+        check(externalReady()) { "Ative o acesso a arquivos em Armazenamento ou use Importar cópia." }
         val id = DocumentsContract.getTreeDocumentId(tree)
         val parts = id.substringAfter(':').split('/')
         require(id.startsWith("primary:") && parts.none { it.isBlank() || it=="." || it==".." || marker.matches(it) })
@@ -45,7 +51,7 @@ internal class ChatDirectories(context: Context) {
     fun approved(directory: File): Boolean {
         val dir=directory.canonicalFile
         return (dir!=privateRoot && dir.toPath().startsWith(privateRoot.toPath())) ||
-            (marker.matches(dir.name) && prefs.getBoolean(dir.path,false) && (android.os.Build.VERSION.SDK_INT >= 30 && Environment.isExternalStorageManager()))
+            (marker.matches(dir.name) && prefs.getBoolean(dir.path,false) && externalReady())
     }
     fun approvedFile(file: File): Boolean = generateSequence(file.canonicalFile.parentFile) { it.parentFile }.any { approved(it) }
     fun prepare(directory: String, id: String?): String {
@@ -58,7 +64,7 @@ internal class ChatDirectories(context: Context) {
             val location=if(output.isBlank()) privateRoot else {
                 val storage=Environment.getExternalStorageDirectory().canonicalFile
                 val target=File(output)
-                check((android.os.Build.VERSION.SDK_INT >= 30 && Environment.isExternalStorageManager()) && target.canonicalFile==target &&
+                check(externalReady() && target.canonicalFile==target &&
                     target.toPath().startsWith(storage.toPath()) && storage!=target && target.isDirectory)
                 target
             }

@@ -223,7 +223,7 @@ class MainActivity : ComponentActivity() {
             pendingStartupAccessPrompt = false
             if (allowed && accessDialog?.isShowing == true) accessDialog?.dismiss()
             if (notify && accessDialog?.isShowing != true) {
-                val files = LocalAccessSettings.needsAllFilesPrompt()
+                val files = LocalAccessSettings.needsAllFilesPrompt(this@MainActivity)
                 if (files) {
                     showStartupAccessPrompt(files,false)
                     return@launch
@@ -235,12 +235,16 @@ class MainActivity : ComponentActivity() {
 
     private fun showStartupAccessPrompt(files: Boolean, rootOff: Boolean) {
         val dialog = AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+        val legacy = android.os.Build.VERSION.SDK_INT < 30
+        val filesText = if (legacy) R.string.startup_storage_message else R.string.startup_all_files_message
+        val filesTitle = if (legacy) R.string.startup_storage_title else R.string.startup_all_files_title
+        val filesOpen = if (legacy) R.string.startup_storage_open else R.string.startup_all_files_open
         val message = buildList {
             if (rootOff) add(getString(R.string.startup_root_message))
-            if (files) add(getString(R.string.startup_all_files_message))
+            if (files) add(getString(filesText))
         }.joinToString("\n\n")
         var navigating = false
-        dialog.setTitle(if (rootOff) R.string.startup_root_title else R.string.startup_all_files_title)
+        dialog.setTitle(if (rootOff) R.string.startup_root_title else filesTitle)
             .setMessage(message)
             .setNegativeButton(R.string.startup_later,null)
         if (rootOff) {
@@ -248,11 +252,11 @@ class MainActivity : ComponentActivity() {
                 navigating = true
                 LocalAccessSettings.openRootAccess(this)
             }
-            if (files) dialog.setNeutralButton(R.string.startup_all_files_open) { _, _ ->
+            if (files) dialog.setNeutralButton(filesOpen) { _, _ ->
                 navigating = true
                 LocalAccessSettings.openAllFilesSettings(this)
             }
-        } else dialog.setPositiveButton(R.string.startup_all_files_open) { _, _ ->
+        } else dialog.setPositiveButton(filesOpen) { _, _ ->
             navigating = true
             LocalAccessSettings.openAllFilesSettings(this)
         }

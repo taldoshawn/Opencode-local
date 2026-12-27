@@ -77,6 +77,9 @@
     <string name="startup_all_files_title">Allow all files access?</string>
     <string name="startup_all_files_message">OpenCode Local uses All files access to read and edit shared storage: Downloads, documents, pictures and project folders you choose.\n\nWarning: this is broad access to personal files. The agent can read or change them when you ask, and commands can modify or delete data. Android still blocks other apps’ data and Android/data. Grant only if you understand the risk; you can revoke access in Android settings at any time.\n\nRoot commands require authorization in your root manager.</string>
     <string name="startup_all_files_open">Open Android settings</string>
+    <string name="startup_storage_title">Allow storage access?</string>
+    <string name="startup_storage_message">Android 10 uses legacy shared storage. OpenCode Local reads and edits shared storage: Downloads, documents, pictures and project folders you choose.\n\nWarning: this is broad access to personal files. The agent can read or change them when you ask, and commands can modify or delete data. Grant only if you understand the risk; you can revoke access in Android settings at any time.\n\nRoot commands require authorization in your root manager.</string>
+    <string name="startup_storage_open">Allow storage</string>
     <string name="startup_later">Not now</string>
     <string name="startup_root_button">Shizuku and root</string>
     <string name="startup_root_title">Root disabled</string>

@@ -59,7 +59,7 @@ internal fun SessionVoiceLabTriggers(store: StoreOf<SessionFeature.State, Sessio
             }
         }
         val filter = IntentFilter().apply { VoiceLabTrigger.entries.forEach { addAction(it.notification) } }
-        val registered = runCatching { context.registerReceiver(receiver, filter, Context.RECEIVER_EXPORTED) }.isSuccess
+        val registered = runCatching { androidx.core.content.ContextCompat.registerReceiver(context, receiver, filter, androidx.core.content.ContextCompat.RECEIVER_EXPORTED) }.isSuccess
         onDispose { if (registered) runCatching { context.unregisterReceiver(receiver) } }
     }
 }
