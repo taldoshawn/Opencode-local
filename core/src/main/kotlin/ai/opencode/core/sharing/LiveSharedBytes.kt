@@ -52,13 +52,18 @@ internal class LiveSharedBytes private constructor(private val context: Context)
      */
     private val waitingFiles = HashMap<String, () -> ByteArray>()
 
-    override fun read(kind: SharedStorageKind, id: String): ByteArray? = when (kind) {
-        SharedStorageKind.AppStorage -> appStorage()[stringPreferencesKey(id)]?.encodeToByteArray()
-        // A value still waiting for the writer is the newest one.
-        is SharedStorageKind.File -> waitingFile(file(kind.directory, id))?.invoke()
-            ?: file(kind.directory, id).takeIf(File::exists)?.readBytes()
-        SharedStorageKind.Keychain -> Keychain.read(keychainFile(id))
-        SharedStorageKind.InMemory -> null
+    override fun read(kind: SharedStorageKind, id: String): ByteArray? = try {
+        when (kind) {
+            SharedStorageKind.AppStorage -> appStorage()[stringPreferencesKey(id)]?.encodeToByteArray()
+            // A value still waiting for the writer is the newest one.
+            is SharedStorageKind.File -> waitingFile(file(kind.directory, id))?.invoke()
+                ?: file(kind.directory, id).takeIf(File::exists)?.readBytes()
+            SharedStorageKind.Keychain -> Keychain.read(keychainFile(id))
+            SharedStorageKind.InMemory -> null
+        }
+    } catch (error: Exception) {
+        AppLog.app.error { "Couldn’t read a shared value: ${error::class.java.simpleName}" }
+        null
     }
 
     private fun waitingFile(file: File): (() -> ByteArray)? = synchronized(waitingFiles) { waitingFiles[file.path] }
