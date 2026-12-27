@@ -84,6 +84,8 @@
     <string name="session_export">Εξαγωγή</string>
     <string name="session_export_markdown">Markdown</string>
     <string name="session_export_json">JSON</string>
+    <string name="session_export_log">Εξαγωγή αρχείου καταγραφής εφαρμογής</string>
+    <string name="session_export_log_failed">Δεν ήταν δυνατή η εξαγωγή του αρχείου καταγραφής</string>
     <string name="session_sheet_model">Μοντέλο</string>
     <string name="session_sheet_context">Πλαίσιο</string>
     <string name="session_sheet_unknown_description">Άγνωστο</string>

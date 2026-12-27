@@ -4,6 +4,7 @@ import ai.opencode.core.dependencies.AppContext
 import ai.opencode.core.dependencies.DependencyValues
 import ai.opencode.core.haptics.AudioSessionHaptics
 import ai.opencode.core.log.AppLog
+import ai.opencode.core.log.LogStore
 import ai.opencode.core.scene.ActiveScene
 import ai.opencode.devtools.DevTools
 import ai.opencode.feature.media.AgentImageSizeCache
@@ -27,6 +28,7 @@ import androidx.compose.foundation.ComposeFoundationFlags
 import androidx.compose.foundation.ExperimentalFoundationApi
 import ai.opencode.core.dependencies.dependency
 import ai.opencode.devtools.DevToolsClient
+import ai.opencode.feature.session.SecretFilter
 import ai.opencode.feature.settings.AppVersion
 import ai.opencode.feature.system.liveactivity.DictationLiveActivityClient
 import ai.opencode.feature.system.liveactivity.SessionLiveActivityClient
@@ -103,6 +105,36 @@ class OpenCodeApplication : Application(), Configuration.Provider {
         if (UserManagerCompat.isUserUnlocked(this)) startUp()
     }
 
+    private fun installCrashHandler() {
+        val previous = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { thread, error ->
+            runCatching { AppLog.recordCrash(thread, error) }
+            runCatching { notifyCrash() }
+            if (previous != null) {
+                previous.uncaughtException(thread, error)
+            } else {
+                Process.killProcess(Process.myPid())
+                kotlin.system.exitProcess(10)
+            }
+        }
+    }
+
+    /** Leaves a notification that opens local tools (where the app log is exported) after a crash. */
+    private fun notifyCrash() {
+        val manager = getSystemService(android.app.NotificationManager::class.java) ?: return
+        manager.createNotificationChannel(android.app.NotificationChannel("crash-log", getString(ai.opencode.feature.session.R.string.session_export_log), android.app.NotificationManager.IMPORTANCE_HIGH))
+        val intent = Intent(this, ai.opencode.app.local.LocalToolsActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        val pending = android.app.PendingIntent.getActivity(this, 99, intent, android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE)
+        val notification = android.app.Notification.Builder(this, "crash-log")
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(getString(R.string.app_name))
+            .setContentText(getString(ai.opencode.feature.session.R.string.session_export_log))
+            .setContentIntent(pending)
+            .setAutoCancel(true)
+            .build()
+        manager.notify(4203, notification)
+    }
+
     @OptIn(ExperimentalFoundationApi::class)
     private fun startUp() {
         if (started) return
@@ -110,6 +142,9 @@ class OpenCodeApplication : Application(), Configuration.Provider {
         // Compose Foundation 1.12.1 crashes on mouse presses after the last of multiple selectable texts.
         ComposeFoundationFlags.isMouseSelectionBetweenTextEnabled = false
         DependencyValues.installRoot { this[AppContext] = applicationContext }
+        // The app log and crash records go to disk so "Export app log" still has them after a crash.
+        LogStore.install(java.io.File(noBackupFilesDir, "logs")) { SecretFilter.clean(it) }
+        installCrashHandler()
         // The batcher prepares streaming Markdown and records every event into the agent activity
         // ledger.
         DependencyValues.installRoot {

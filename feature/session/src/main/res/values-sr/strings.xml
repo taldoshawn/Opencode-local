@@ -84,6 +84,8 @@
     <string name="session_export">Извоз</string>
     <string name="session_export_markdown">Markdown</string>
     <string name="session_export_json">JSON</string>
+    <string name="session_export_log">Извези дневник апликације</string>
+    <string name="session_export_log_failed">Није било могуће извести дневник апликације</string>
     <string name="session_sheet_model">Модел</string>
     <string name="session_sheet_context">Контекст</string>
     <string name="session_sheet_unknown_description">Непознат</string>

@@ -57,8 +57,9 @@ private suspend fun postPrompt(
     )
     // The server admits a message ID once (first admission wins), so a retry after a lost
     // response can't make a second copy.
+    val timeout = if (server.persistenceID == "opencode-standalone-local-v1") 90.seconds else 30.seconds
     perform(
-        "/api/session/$sessionID/prompt", method = "POST", body = body, timeout = 30.seconds,
+        "/api/session/$sessionID/prompt", method = "POST", body = body, timeout = timeout,
         idempotency = RequestIdempotency.Idempotent, server = server,
     )
 }

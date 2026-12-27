@@ -26,7 +26,7 @@ CLIENT_LIBRARIES = {"libconscrypt_jni.so", "libjingle_peerconnection_so.so"}
 ARM32_FORBIDDEN = (RUNTIME | {"libcodex.so"}) - ARM32_RUNTIME
 BUNDLE_REQUIRED = {
     "main.mjs", "package.json", "shims/bun.mjs", "shims/bun-sqlite.mjs", "shims/bun-ffi.mjs",
-    "shims/ws.mjs", "adapters/codex.mjs", "adapters/warp-health.mjs",
+    "shims/ws.mjs", "adapters/codex.mjs", "adapters/warp-health.mjs", "etc/tls/cert.pem",
 }
 
 

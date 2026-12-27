@@ -230,6 +230,9 @@ internal suspend fun perform(
 ): MeasuredResponse {
     val url = server.endpoint(path, query) ?: throw OpenCodeClientError(localized(R.string.server_error_invalid_url))
     val contact = server.persistenceID
+    // A managed 32-bit engine boots a location (or wakes from a GC pause) slower than the 10 s
+    // default: every call gets at least 60 s, while probes and long polls keep their own budget.
+    val effectiveTimeout = if (contact == "opencode-standalone-local-v1" && !isConnectionProbe && !longPoll && timeout < 60.seconds) 60.seconds else timeout
     val idempotency = idempotency ?: RequestIdempotency.forMethod(method)
     // Only a read that can be sent again is cut off when the link changes: not a send or a reply
     // (whether it acted would be unknown), not a GET that spends something (a pairing code), not
@@ -252,7 +255,7 @@ internal suspend fun perform(
             val sentAt = Clock.liveValue.now()
             try {
                 performOnce(
-                    targetURL, path, method, body, timeout, followsRedirects, longPoll, isConnectionProbe,
+                    targetURL, path, method, body, effectiveTimeout, followsRedirects, longPoll, isConnectionProbe,
                     interruptibleSince = if (interruptible) epoch else null, server = target,
                 )
             } catch (error: OpenCodeClientError) {
@@ -322,7 +325,8 @@ private suspend fun performOnce(
         throw OpenCodeClientError.unreachable(TransportFailure.Interrupted)
     } catch (error: IOException) {
         val failure = TransportFailure.of(error, url, ServerContact.shared)
-        if (failure == TransportFailure.TimedOut && !longPoll && !isConnectionProbe && !NetworkRetry.environment.current().isOffline()) {
+        val loopback = url.host == "127.0.0.1" || url.host == "localhost" || url.host == "::1"
+        if (failure == TransportFailure.TimedOut && !longPoll && !isConnectionProbe && !loopback && !NetworkRetry.environment.current().isOffline()) {
             link.noteTimeout()
         }
         if (currentCoroutineContext().isActive) {

@@ -84,6 +84,8 @@
     <string name="session_export">Експортувати</string>
     <string name="session_export_markdown">Markdown</string>
     <string name="session_export_json">JSON</string>
+    <string name="session_export_log">Експортувати журнал застосунку</string>
+    <string name="session_export_log_failed">Не вдалося експортувати журнал застосунку</string>
     <string name="session_sheet_model">Модель</string>
     <string name="session_sheet_context">Контекст</string>
     <string name="session_sheet_unknown_description">Невідомо</string>

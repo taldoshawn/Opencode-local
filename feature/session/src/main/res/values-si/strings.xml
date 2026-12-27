@@ -84,6 +84,8 @@
     <string name="session_export">අපනයනය කරන්න</string>
     <string name="session_export_markdown">Markdown</string>
     <string name="session_export_json">JSON</string>
+    <string name="session_export_log">යෙදුම් ලොගය නිර්යාත කරන්න</string>
+    <string name="session_export_log_failed">යෙදුම් ලොගය නිර්යාත කළ නොහැකි විය</string>
     <string name="session_sheet_model">ආකෘතිය</string>
     <string name="session_sheet_context">සන්දර්භය</string>
     <string name="session_sheet_unknown_description">නොදන්නා</string>

@@ -84,6 +84,8 @@
     <string name="session_export">Vie</string>
     <string name="session_export_markdown">Markdown</string>
     <string name="session_export_json">JSON</string>
+    <string name="session_export_log">Vie sovelluksen loki</string>
+    <string name="session_export_log_failed">Sovelluksen lokin vienti epäonnistui</string>
     <string name="session_sheet_model">Malli</string>
     <string name="session_sheet_context">Konteksti</string>
     <string name="session_sheet_unknown_description">Tuntematon</string>

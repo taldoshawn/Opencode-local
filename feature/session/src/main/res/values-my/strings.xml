@@ -84,6 +84,8 @@
     <string name="session_export">တင်ပို့ခြင်း။</string>
     <string name="session_export_markdown">Markdown</string>
     <string name="session_export_json">JSON</string>
+    <string name="session_export_log">အက်ပ်မှတ်တမ်းကို တင်ပို့ရန်</string>
+    <string name="session_export_log_failed">အက်ပ်မှတ်တမ်းကို တင်ပို့၍မရပါ</string>
     <string name="session_sheet_model">မော်ဒယ်</string>
     <string name="session_sheet_context">ဆက်စပ်အကြောင်းအရာ</string>
     <string name="session_sheet_unknown_description">အမည်မသိ</string>

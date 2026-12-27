@@ -84,6 +84,8 @@
     <string name="session_export">Eksportuoti</string>
     <string name="session_export_markdown">Markdown</string>
     <string name="session_export_json">JSON</string>
+    <string name="session_export_log">Eksportuoti programos žurnalą</string>
+    <string name="session_export_log_failed">Nepavyko eksportuoti programos žurnalo</string>
     <string name="session_sheet_model">Modelis</string>
     <string name="session_sheet_context">Kontekstas</string>
     <string name="session_sheet_unknown_description">Nežinomas</string>

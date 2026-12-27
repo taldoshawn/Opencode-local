@@ -84,6 +84,8 @@
     <string name="session_export">Exporteren</string>
     <string name="session_export_markdown">Markdown</string>
     <string name="session_export_json">JSON</string>
+    <string name="session_export_log">App-logboek exporteren</string>
+    <string name="session_export_log_failed">Kan het app-logboek niet exporteren</string>
     <string name="session_sheet_model">Model</string>
     <string name="session_sheet_context">Context</string>
     <string name="session_sheet_unknown_description">Onbekend</string>

@@ -68,7 +68,7 @@ class LocalEngineClient(
     val available: Boolean = true,
     val checkHealth: suspend () -> Unit = {},
     val reload: suspend () -> Boolean = { false },
-    val restartNetwork: suspend () -> Unit = {},
+    val restartNetwork: suspend () -> OpenCodeServer? = { null },
     val testCodex: suspend () -> String = { "" },
 ) {
     companion object Key : DependencyKey<LocalEngineClient> {
@@ -81,7 +81,7 @@ class LocalEngineClient(
                     )
                 }
                 val owner = EngineOwner(dependency(AppContext))
-                return LocalEngineClient(owner::start, owner::stop, owner::pid, checkHealth = owner::checkHealth, reload = owner::reload, restartNetwork = owner::restartNetwork, testCodex = owner::testCodex)
+                return LocalEngineClient(owner::start, owner::stop, owner::pid, checkHealth = owner::checkHealth, reload = owner::reload, restartNetwork = { owner.restartNetwork() }, testCodex = owner::testCodex)
             }
         override val testValue = LocalEngineClient(
             start = { error("Local engine is disabled under tests") }, stop = {}, pid = { null }, available = false,
@@ -164,7 +164,7 @@ private class EngineOwner(private val context: Context) {
             lastProbeAt = now
             runCatching { MemoryBudget.refresh(context, enginePid = pid()) }
             val auth = "Basic " + Base64.getEncoder().encodeToString("opencode:${server.password}".toByteArray())
-            val code = try { probe(URL("${server.url}/api/info"), auth, 2000) }
+            val code = try { probe(URL("${server.url}/api/info"), auth, 4000) }
                 catch (_: java.io.IOException) { null }
             currentCoroutineContext().ensureActive()
             if (endpoint != server || child !== process || !process.isAlive) return@withLock
@@ -173,7 +173,7 @@ private class EngineOwner(private val context: Context) {
             } else {
                 failedProbes++
                 diagnostics.record("health_probe", "status=${code ?: "unreachable"} consecutive=$failedProbes")
-                if (failedProbes >= 3) {
+                if (failedProbes >= 8) {
                     diagnostics.record("engine_unresponsive", "pid=${enginePid ?: 0}")
                     failedAt = now
                     stop()
@@ -182,9 +182,17 @@ private class EngineOwner(private val context: Context) {
         }
     }
 
-    suspend fun restartNetwork() {
-        mutex.withLock { stopProcess() }
-        start()
+    suspend fun restartNetwork(): OpenCodeServer {
+        // Always replace the process (or cancel a start still in flight): WARP acceptance runs
+        // right after boot, and reusing an engine started without the proxy would drop the decision.
+        stopGeneration.incrementAndGet()
+        withContext(Dispatchers.IO) {
+            mutex.withLock {
+                stopProcess()
+                failedAt = 0L
+            }
+        }
+        return startEngine()
     }
 
     fun stop() {
@@ -215,7 +223,14 @@ private class EngineOwner(private val context: Context) {
         enginePid = null
     }
 
-    suspend fun start(): OpenCodeServer = withContext(Dispatchers.IO) {
+    suspend fun start(): OpenCodeServer {
+        // First-run WARP setup decides the proxy; booting before it would be restarted right away.
+        val deadline = android.os.SystemClock.elapsedRealtime() + 30_000L
+        while (LocalNetworkSettings.warpSetupPending() && android.os.SystemClock.elapsedRealtime() < deadline) delay(200)
+        return startEngine()
+    }
+
+    private suspend fun startEngine(): OpenCodeServer = withContext(Dispatchers.IO) {
         val generation = stopGeneration.get()
         mutex.withLock {
             check(generation == stopGeneration.get()) { "Engine stopped" }
@@ -273,11 +288,17 @@ private class EngineOwner(private val context: Context) {
             }
             val templates = File(root, "git-templates").apply { mkdirs() }
             val password = Base64.getUrlEncoder().withoutPadding().encodeToString(ByteArray(32).also { SecureRandom().nextBytes(it) })
-            val usingWarp = LocalNetworkSettings.warpEnabled()
-            val selectedProxy = if (usingWarp) warp.ensureConnected() else LocalNetworkSettings.proxy()
+            var usingWarp = LocalNetworkSettings.warpEnabled()
+            val selectedProxy = if (usingWarp) runCatching { warp.ensureConnected() }.getOrElse { error ->
+                diagnostics.record("warp_unavailable", "type=${error.javaClass.simpleName}")
+                runCatching { warp.stop() }
+                usingWarp = false
+                LocalNetworkSettings.proxy()
+            } else LocalNetworkSettings.proxy()
             val proofFile = if (usingWarp) warp.startVerification() else null
+            val caBundle = if (node) bundle?.parentFile?.let { File(it, "etc/tls/cert.pem") }?.takeIf { it.isFile } else null
             val command = if (node) {
-                listOf(executable.path, "--no-warnings", "--max-old-space-size=${if (abi == "armeabi-v7a") 768 else 1024}", bundle!!.path,
+                listOf(executable.path, "--no-warnings", "--max-old-space-size=${if (abi == "armeabi-v7a") 384 else 1024}", bundle!!.path,
                     "serve", "--stdio", "--hostname", "127.0.0.1", "--port", "0")
             } else {
                 listOf(executable.path, "serve", "--stdio", "--hostname", "127.0.0.1", "--port", "0")
@@ -326,6 +347,10 @@ private class EngineOwner(private val context: Context) {
                         for (key in listOf("HTTPS_PROXY","HTTP_PROXY","http_proxy","https_proxy")) environment()[key] = proxy
                     }
                     if (node) environment()["NODE_USE_ENV_PROXY"] = "1"
+                    if (caBundle != null) {
+                        environment()["NODE_EXTRA_CA_CERTS"] = caBundle.path
+                        environment()["SSL_CERT_FILE"] = caBundle.path
+                    }
                     if (!node || File(native, "liboct_launch.so").canExecute()) Toolbox.configureEngine(environment(), context)
                     if (proofFile != null) environment()["OC_WARP_PROOF"] = proofFile
                     environment()["no_proxy"] = "127.0.0.1,localhost,::1"
@@ -467,7 +492,10 @@ private class EngineOwner(private val context: Context) {
                 if (!process.isAlive) child = null
                 quotaWatcher?.stop(); quotaWatcher = null
                 if (usingWarp) runCatching { warp.stop() }
-                diagnostics.record("engine_start_failed", "type=${error.javaClass.simpleName}")
+                val detail = runCatching {
+                    ai.opencode.feature.session.SecretFilter.clean(error.message.orEmpty()).replace(Regex("\\s+"), " ").take(200)
+                }.getOrDefault("")
+                diagnostics.record("engine_start_failed", "type=${error.javaClass.simpleName}${if (detail.isEmpty()) "" else " detail=$detail"}")
                 failedAt = android.os.SystemClock.elapsedRealtime()
                 if (error is CancellationException) throw error
                 throw IllegalStateException("Local engine startup failed", error)
@@ -533,7 +561,7 @@ private class EngineOwner(private val context: Context) {
         check(Regex("[0-9a-f]{64}").matches(expected)) { "Invalid engine bundle checksum" }
         val target = File(root, "engine-${expected.take(16)}")
         val entry = File(target, "main.mjs")
-        if (entry.isFile && File(target, "shims/bun-ffi.mjs").isFile) return entry
+        if (entry.isFile && File(target, "shims/bun-ffi.mjs").isFile && File(target, "etc/tls/cert.pem").isFile) return entry
         val archive = File(context.cacheDir, "node-engine-$expected.zip")
         val digest = MessageDigest.getInstance("SHA-256")
         context.assets.open("standalone/node-engine.zip").use { input ->
@@ -580,7 +608,7 @@ private class EngineOwner(private val context: Context) {
             }
         }
         archive.delete()
-        check(File(staging, "main.mjs").isFile && File(staging, "shims/ws.mjs").isFile) { "Engine bundle is incomplete" }
+        check(File(staging, "main.mjs").isFile && File(staging, "shims/ws.mjs").isFile && File(staging, "etc/tls/cert.pem").isFile) { "Engine bundle is incomplete" }
         target.deleteRecursively()
         check(staging.renameTo(target)) { "Could not install engine bundle" }
         root.listFiles()?.forEach { sibling -> if (sibling != target && sibling.name.startsWith("engine-")) sibling.deleteRecursively() }
@@ -606,17 +634,22 @@ private class EngineOwner(private val context: Context) {
         readers.launch {
             val buffer = ByteArray(4096)
             var bytes = 0L
+            var tail = ""
             runCatching {
                 process.errorStream.use { stream ->
                     while (true) {
                         val count = stream.read(buffer)
                         if (count < 0) break
                         bytes += count
+                        tail = (tail + String(buffer, 0, count, Charsets.UTF_8)).takeLast(4096)
                     }
                 }
             }
             val exit = runCatching { process.exitValue() }.getOrNull()
-            diagnostics.record("engine_stderr_closed", "bytes=$bytes exit=${exit ?: "unknown"}")
+            val clean = runCatching {
+                ai.opencode.feature.session.SecretFilter.clean(tail).trim().replace(Regex("\\s+"), " ").takeLast(2048)
+            }.getOrDefault("")
+            diagnostics.record("engine_stderr_closed", "bytes=$bytes exit=${exit ?: "unknown"}${if (clean.isEmpty()) "" else " tail=$clean"}")
         }
         readers.launch {
             try {

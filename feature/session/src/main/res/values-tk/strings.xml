@@ -84,6 +84,8 @@
     <string name="session_export">Eksport</string>
     <string name="session_export_markdown">Markdown</string>
     <string name="session_export_json">JSON</string>
+    <string name="session_export_log">Programma žurnalyny eksport et</string>
+    <string name="session_export_log_failed">Programma žurnalyny eksport etmek başartmady</string>
     <string name="session_sheet_model">Model</string>
     <string name="session_sheet_context">Kontekst</string>
     <string name="session_sheet_unknown_description">Näbelli</string>

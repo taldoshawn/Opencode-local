@@ -84,6 +84,8 @@
     <string name="session_export">Exportovať</string>
     <string name="session_export_markdown">Markdown</string>
     <string name="session_export_json">JSON</string>
+    <string name="session_export_log">Exportovať protokol aplikácie</string>
+    <string name="session_export_log_failed">Protokol aplikácie sa nepodarilo exportovať</string>
     <string name="session_sheet_model">Model</string>
     <string name="session_sheet_context">Kontext</string>
     <string name="session_sheet_unknown_description">Neznáme</string>

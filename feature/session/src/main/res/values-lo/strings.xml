@@ -84,6 +84,8 @@
     <string name="session_export">ສົ່ງອອກ</string>
     <string name="session_export_markdown">Markdown</string>
     <string name="session_export_json">JSON</string>
+    <string name="session_export_log">ສົ່ງອອກບັນທຶກແອັບ</string>
+    <string name="session_export_log_failed">ບໍ່ສາມາດສົ່ງອອກບັນທຶກແອັບໄດ້</string>
     <string name="session_sheet_model">ຕົວແບບ</string>
     <string name="session_sheet_context">ບໍລິບົດ</string>
     <string name="session_sheet_unknown_description">ບໍ່ຮູ້ຈັກ</string>

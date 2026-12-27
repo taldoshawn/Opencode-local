@@ -162,10 +162,22 @@ object ComposerPickers {
      * The system photo picker, up to [maxItems]. Videos upload as files, so they appear only
      * when the server takes uploads ([includesVideos]). Needs no storage permission.
      */
-    fun photosIntent(maxItems: Int = AttachmentPickerButton.MAX_PHOTO_SELECTION, includesVideos: Boolean): Intent {
+    fun photosIntent(maxItems: Int = AttachmentPickerButton.MAX_PHOTO_SELECTION, includesVideos: Boolean, context: Context? = null): Intent {
         val intent = Intent(MediaStore.ACTION_PICK_IMAGES)
         if (maxItems > 1) intent.putExtra(MediaStore.EXTRA_PICK_IMAGES_MAX, maxItems)
         if (!includesVideos) intent.type = "image/*"
+        // ACTION_PICK_IMAGES is API 33; Android 10–12 only have it with the Play backport. Without a
+        // handler the launch throws, so use the document picker (same multi-select URI parsing).
+        if (context != null && intent.resolveActivity(context.packageManager) == null) return fallbackPhotosIntent(includesVideos)
+        return intent
+    }
+
+    /** Multi-select document picker used when [MediaStore.ACTION_PICK_IMAGES] has no handler. */
+    fun fallbackPhotosIntent(includesVideos: Boolean): Intent {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+            .setType(if (includesVideos) "*/*" else "image/*")
+            .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+        if (includesVideos) intent.putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("image/*", "video/*"))
         return intent
     }
 

@@ -187,6 +187,7 @@ def extract_packages(debs):
     node = None
     libraries = {}
     headers = {}
+    ca_cert = None
     for package, deb in debs:
         archive = read_deb(deb)
         members = {normalize(member.name): member for member in archive.getmembers()}
@@ -206,6 +207,8 @@ def extract_packages(debs):
                 node = archive.extractfile(member).read()
             if package == "nodejs-lts" and "/usr/include/node/" in name and member.isfile():
                 headers[name.split("/usr/include/node/", 1)[1]] = archive.extractfile(member).read()
+            if package == "ca-certificates" and name.endswith("/etc/tls/cert.pem") and member.isfile():
+                ca_cert = archive.extractfile(member).read()
             if "/usr/lib/" not in name:
                 continue
             part = name.split("/usr/lib/", 1)[1]
@@ -216,7 +219,9 @@ def extract_packages(debs):
                 libraries.setdefault(part, data)
     if not node:
         raise SystemExit("node binary missing from packages")
-    return node, libraries, headers
+    if not ca_cert:
+        raise SystemExit("ca-certificates bundle missing from packages")
+    return node, libraries, headers, ca_cert
 
 
 def resolve_closure(node, libraries):
@@ -385,7 +390,7 @@ def verify_addon(abi, path):
 
 def zip_bundle(bundle, assets):
     required = ["main.mjs", "package.json", "shims/bun.mjs", "shims/bun-sqlite.mjs", "shims/bun-ffi.mjs",
-                "shims/ws.mjs", "adapters/codex.mjs", "adapters/warp-health.mjs"]
+                "shims/ws.mjs", "adapters/codex.mjs", "adapters/warp-health.mjs", "etc/tls/cert.pem"]
     for name in required:
         if not (bundle / name).is_file():
             raise SystemExit(f"Bundle missing {name}")
@@ -435,7 +440,7 @@ def main():
         old.unlink()
 
     debs = fetch_debs(spec["arch"], cache)
-    node, libraries, headers = extract_packages(debs)
+    node, libraries, headers, ca_cert = extract_packages(debs)
     selected, finals = resolve_closure(node, libraries)
     patched_node = patch_elf(node, "libnode.so", selected, finals, executable=True)
     verify_elf(patched_node, "libnode.so", selected, finals, executable=True, abi=abi)
@@ -463,7 +468,11 @@ def main():
     print(manifest)
 
     if args.bundle:
-        archive, digest, count = zip_bundle(pathlib.Path(args.bundle).resolve(), assets)
+        bundle = pathlib.Path(args.bundle).resolve()
+        cert = bundle / "etc" / "tls" / "cert.pem"
+        cert.parent.mkdir(parents=True, exist_ok=True)
+        cert.write_bytes(ca_cert)
+        archive, digest, count = zip_bundle(bundle, assets)
         print(f"bundle: {count} files, {archive.stat().st_size} bytes, sha256 {digest}")
         print(archive)
 

@@ -84,6 +84,8 @@
     <string name="session_export">ექსპორტი</string>
     <string name="session_export_markdown">Markdown</string>
     <string name="session_export_json">JSON</string>
+    <string name="session_export_log">აპის ლოგის ექსპორტი</string>
+    <string name="session_export_log_failed">აპის ლოგის ექსპორტი ვერ მოხერხდა</string>
     <string name="session_sheet_model">მოდელი</string>
     <string name="session_sheet_context">კონტექსტი</string>
     <string name="session_sheet_unknown_description">უცნობი</string>

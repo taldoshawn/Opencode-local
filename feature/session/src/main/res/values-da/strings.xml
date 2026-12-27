@@ -84,6 +84,8 @@
     <string name="session_export">Eksportér</string>
     <string name="session_export_markdown">Markdown</string>
     <string name="session_export_json">JSON</string>
+    <string name="session_export_log">Eksportér applog</string>
+    <string name="session_export_log_failed">Kunne ikke eksportere apploggen</string>
     <string name="session_sheet_model">Model</string>
     <string name="session_sheet_context">Kontekst</string>
     <string name="session_sheet_unknown_description">Ukendt</string>

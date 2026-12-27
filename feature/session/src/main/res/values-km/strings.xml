@@ -84,6 +84,8 @@
     <string name="session_export">នាំចេញ</string>
     <string name="session_export_markdown">Markdown</string>
     <string name="session_export_json">JSON</string>
+    <string name="session_export_log">នាំចេញកំណត់ហេតុកម្មវិធី</string>
+    <string name="session_export_log_failed">មិនអាចនាំចេញកំណត់ហេតុកម្មវិធីបានទេ</string>
     <string name="session_sheet_model">ម៉ូដែល</string>
     <string name="session_sheet_context">បរិបទ</string>
     <string name="session_sheet_unknown_description">មិនស្គាល់</string>

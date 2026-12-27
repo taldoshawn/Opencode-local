@@ -84,6 +84,8 @@
     <string name="session_export">Eksport</string>
     <string name="session_export_markdown">Markdown</string>
     <string name="session_export_json">JSON</string>
+    <string name="session_export_log">Eksport log apl</string>
+    <string name="session_export_log_failed">Tidak dapat mengeksport log apl</string>
     <string name="session_sheet_model">Model</string>
     <string name="session_sheet_context">Konteks</string>
     <string name="session_sheet_unknown_description">Tidak diketahui</string>

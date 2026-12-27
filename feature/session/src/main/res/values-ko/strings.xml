@@ -84,6 +84,8 @@
     <string name="session_export">내보내기</string>
     <string name="session_export_markdown">Markdown</string>
     <string name="session_export_json">JSON</string>
+    <string name="session_export_log">앱 로그 내보내기</string>
+    <string name="session_export_log_failed">앱 로그를 내보낼 수 없습니다</string>
     <string name="session_sheet_model">모델</string>
     <string name="session_sheet_context">컨텍스트</string>
     <string name="session_sheet_unknown_description">알 수 없음</string>

@@ -7,3 +7,4 @@ c9bcd9a8067a19c9c0e4893a72d314a2e37d6b67ce8dd05c67b9bbacad044b4f libc++ pool/mai
 442ae4df82e7777b04f04678de190a63dad8bed5ba8fde07bfa1cfdd55c419a9 libsqlite pool/main/libs/libsqlite/libsqlite_3.55.0_x86_64.deb
 ac96c37fcc9181d1a7095f60485457fe6c3d784a83b0e8e6e7af9b3bfceda237 c-ares pool/main/c/c-ares/c-ares_1.34.9_x86_64.deb
 55ab8f16e492d6ed03c2e2bf701af52cf54a313442dd7adedd3d6f3e3eba2e4f zlib pool/main/z/zlib/zlib_1.4_x86_64.deb
+88f0589eed0543064cf74b3c327e5dfe17a83dd00081e285c778872fddce7540 ca-certificates pool/main/c/ca-certificates/ca-certificates_1:2026.12.03_all.deb

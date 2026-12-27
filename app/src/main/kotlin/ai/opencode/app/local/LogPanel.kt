@@ -1,6 +1,7 @@
 package ai.opencode.app.local
 
 import ai.opencode.core.ui.OpenCodeTextField
+import ai.opencode.feature.session.LogExport
 import ai.opencode.feature.session.SecretFilter
 import ai.opencode.feature.settings.*
 import android.content.Intent
@@ -16,6 +17,7 @@ import kotlinx.coroutines.*
 @Composable
 internal fun LogPanel() {
     val context=LocalContext.current
+    val exportScope=rememberCoroutineScope()
     var open by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
     var crashes by remember { mutableStateOf(true) }
@@ -23,6 +25,13 @@ internal fun LogPanel() {
     var refresh by remember { mutableIntStateOf(0) }
     var lines by remember { mutableStateOf("") }
     SettingsButtonRow(title=if(open) "Fechar Logcat" else "Logcat · diagnóstico do app",onClick={ open=!open; live=false; lines="" })
+    SettingsButtonRow(title=context.getString(ai.opencode.feature.session.R.string.session_export_log),onClick={
+        exportScope.launch {
+            runCatching { LogExport.share(context) }.onFailure {
+                android.widget.Toast.makeText(context,ai.opencode.feature.session.R.string.session_export_log_failed,android.widget.Toast.LENGTH_SHORT).show()
+            }
+        }
+    })
     if(!open) return
     LaunchedEffect(refresh,crashes,live) {
         do {

@@ -84,6 +84,8 @@
     <string name="session_export">Экспорт</string>
     <string name="session_export_markdown">Markdown</string>
     <string name="session_export_json">JSON</string>
+    <string name="session_export_log">Аппын бүртгэлийг экспортлох</string>
+    <string name="session_export_log_failed">Аппын бүртгэлийг экспортлож чадсангүй</string>
     <string name="session_sheet_model">Загвар</string>
     <string name="session_sheet_context">Контекст</string>
     <string name="session_sheet_unknown_description">үл мэдэгдэх</string>

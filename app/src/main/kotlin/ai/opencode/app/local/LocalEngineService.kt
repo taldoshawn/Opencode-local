@@ -2,6 +2,7 @@ package ai.opencode.app.local
 
 import ai.opencode.app.R
 import ai.opencode.core.dependencies.dependency
+import ai.opencode.core.log.AppLog
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -9,6 +10,8 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Intent
 import android.os.IBinder
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -20,12 +23,19 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.ensureActive
 
 class LocalEngineService : Service() {
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val guard = CoroutineExceptionHandler { _, error ->
+        AppLog.app.error { "Engine service coroutine failed: ${error.javaClass.simpleName}" }
+    }
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO + guard)
     private var watchdog: Job? = null
     override fun onCreate() {
         super.onCreate()
         if (!dependency(LocalEngineClient).available) return
-        if (!bundledNodeWithoutToolbox()) scope.launch { Toolbox.prepare(applicationContext) }
+        if (!bundledNodeWithoutToolbox()) scope.launch {
+            try { Toolbox.prepare(applicationContext) } catch (cancel: CancellationException) { throw cancel } catch (error: Throwable) {
+                AppLog.app.error { "Toolbox prepare failed: ${error.javaClass.simpleName}" }
+            }
+        }
         val manager = getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(NotificationChannel(CHANNEL, getString(R.string.app_local_engine_channel), NotificationManager.IMPORTANCE_LOW))
         val stop = PendingIntent.getService(this, 1, Intent(this, LocalEngineService::class.java).setAction(STOP), PendingIntent.FLAG_IMMUTABLE)
@@ -68,8 +78,11 @@ class LocalEngineService : Service() {
                         client.checkHealth()
                     }
                     delay(5000)
-                } catch (_: Exception) {
-                    // A startup timeout cancels only its own scope.
+                } catch (cancel: CancellationException) {
+                    throw cancel
+                } catch (error: Throwable) {
+                    // A startup timeout cancels only its own scope; an Error must not take the app down.
+                    AppLog.app.notice { "Engine watchdog retry: ${error.javaClass.simpleName}" }
                     ensureActive()
                     delay(backoff)
                     backoff = (backoff * 2).coerceAtMost(60000L)

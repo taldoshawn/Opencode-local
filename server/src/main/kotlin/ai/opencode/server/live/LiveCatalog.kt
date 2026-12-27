@@ -77,7 +77,7 @@ internal suspend fun requestPrimaryAgents(server: OpenCodeServer, directory: Str
 internal suspend fun requestSwitchAgent(server: OpenCodeServer, sessionID: String, agent: String) {
     perform(
         "/api/session/$sessionID/agent", method = "POST", body = encodedBody(AgentBody(agent)),
-        idempotency = RequestIdempotency.Idempotent, server = server,
+        timeout = switchTimeout(server), idempotency = RequestIdempotency.Idempotent, server = server,
     )
 }
 
@@ -182,9 +182,13 @@ internal suspend fun requestModelCatalog(server: OpenCodeServer, directory: Stri
 internal suspend fun requestSwitchModel(server: OpenCodeServer, sessionID: String, model: OpenCodeModelRef) {
     perform(
         "/api/session/$sessionID/model", method = "POST", body = encodedBody(ModelBody(model)),
-        idempotency = RequestIdempotency.Idempotent, server = server,
+        timeout = switchTimeout(server), idempotency = RequestIdempotency.Idempotent, server = server,
     )
 }
+
+/** The first send boots a location on the bundled engine; the 10 s default cuts that short. */
+private fun switchTimeout(server: OpenCodeServer) =
+    if (server.persistenceID == "opencode-standalone-local-v1") 60.seconds else 10.seconds
 
 // Capabilities.
 

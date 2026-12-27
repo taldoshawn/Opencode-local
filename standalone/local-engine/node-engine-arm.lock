@@ -7,3 +7,4 @@ b1fdb34d34c795625f6d6d80760d2638f85933c27c6b67f6aa31dbd6906b83c8 nodejs-lts pool
 0c4eb6a1530ecc1b6d7db602dd2b8ce09e1460487add26d035b53dcd961a0c5b libsqlite pool/main/libs/libsqlite/libsqlite_3.55.0_arm.deb
 6c9b77ed08a606c854ea73875f7fb8ae389f7752b49e2b473d589a418ce222d1 c-ares pool/main/c/c-ares/c-ares_1.34.9_arm.deb
 a04f6ce4f36749b49a7ee0432e6fe3f235bdde95ed53f6b9f86138d58fbdc816 zlib pool/main/z/zlib/zlib_1.4_arm.deb
+88f0589eed0543064cf74b3c327e5dfe17a83dd00081e285c778872fddce7540 ca-certificates pool/main/c/ca-certificates/ca-certificates_1:2026.12.03_all.deb

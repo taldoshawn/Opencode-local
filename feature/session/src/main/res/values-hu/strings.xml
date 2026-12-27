@@ -84,6 +84,8 @@
     <string name="session_export">Exportálás</string>
     <string name="session_export_markdown">Markdown</string>
     <string name="session_export_json">JSON</string>
+    <string name="session_export_log">Alkalmazásnapló exportálása</string>
+    <string name="session_export_log_failed">Nem sikerült exportálni az alkalmazásnaplót</string>
     <string name="session_sheet_model">Modell</string>
     <string name="session_sheet_context">Kontextus</string>
     <string name="session_sheet_unknown_description">ismeretlen</string>
