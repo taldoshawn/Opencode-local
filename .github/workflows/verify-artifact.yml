@@ -1,0 +1,55 @@
+name: Verificar artefato beta.12
+on:
+  push:
+    paths:
+      - .github/workflows/verify-artifact.yml
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: OpenCode-2.0.0-beta.12-Android10plus-ARM
+          run-id: 52032022528
+          path: downloaded
+          github-token: ${{ github.token }}
+          repository: ${{ github.repository }}
+      - name: Conferir artefato
+        run: |
+          set -uo pipefail
+          ls -la downloaded
+          sha256sum downloaded/*.zip
+          python3 - <<'PY'
+          import zipfile, hashlib, glob
+          zpath=glob.glob('downloaded/*.zip')[0]
+          print("artifact sha256", hashlib.sha256(open(zpath,'rb').read()).hexdigest())
+          z=zipfile.ZipFile(zpath)
+          for i in z.infolist():
+              print("outer entry", i.filename, "size", i.file_size, "csize", i.compress_size, "crc", hex(i.CRC), "ctype", i.compress_type, "flags", hex(i.flag_bits))
+          print("outer testzip", z.testzip())
+          apk=z.read(z.infolist()[0])
+          print("apk sha256", hashlib.sha256(apk).hexdigest(), "size", len(apk))
+          open('downloaded/test.apk','wb').write(apk)
+          a=zipfile.ZipFile('downloaded/test.apk')
+          infos=a.infolist()
+          print("apk entries", len(infos), "comment", bytes(a.comment))
+          target=[i for i in infos if i.CRC==0x5ece056f]
+          for i in target:
+              print("CRC target:", i.filename, "compress", i.compress_type, "csize", i.compress_size, "size", i.file_size, "flags", hex(i.flag_bits), "extra", len(i.extra), "hdr", i.header_offset)
+          bad=[]
+          for i in infos:
+              try:
+                  with a.open(i) as f:
+                      while f.read(1<<20): pass
+              except Exception as e:
+                  bad.append((i.filename,str(e)))
+          print("apk crc failures", len(bad), bad[:10])
+          print("target intact:", [i.filename for i in target if all(b[0]!=i.filename for b in bad)])
+          print("largest:", [(i.filename,i.file_size,i.compress_size) for i in sorted(infos,key=lambda x:-x.file_size)[:6]])
+          PY
+          unzip -t downloaded/test.apk > unzip-test.txt 2>&1; echo "unzip exit=$?"
+          tail -3 unzip-test.txt
