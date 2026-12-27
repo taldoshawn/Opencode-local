@@ -177,7 +177,7 @@ class SystemIntegrationPublisher(
     private val pending = HashMap<String, Pending>()
     private var last: Job? = null
     private val jobs = Channel<Job>(Channel.UNLIMITED)
-    private val guarded = CoroutineScope(scope + CoroutineExceptionHandler { _, error ->
+    private val guarded = CoroutineScope(scope.coroutineContext + CoroutineExceptionHandler { _, error ->
         AppLog.app.error { "System integration failed: ${error::class.java.simpleName}" }
     })
 
