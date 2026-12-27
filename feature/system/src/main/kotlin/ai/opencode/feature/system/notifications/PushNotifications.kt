@@ -11,6 +11,7 @@ import ai.opencode.feature.system.SessionDirectory
 import ai.opencode.feature.system.intents.SystemActionActivity
 import ai.opencode.feature.system.widgets.home.HomeWidgetData
 import ai.opencode.feature.system.widgets.home.HomeWidgetStore
+import ai.opencode.server.IpProbeSession
 import ai.opencode.server.OpenCodeClient
 import ai.opencode.server.OpenCodeClientError
 import ai.opencode.server.model.OpenCodePermissionReply
@@ -62,6 +63,10 @@ internal object PushNotifications {
 
     fun handle(context: Context, ref: String, message: PushMessage) {
         val now = System.currentTimeMillis()
+        if (IpProbeSession.matches(message.sessionID)) {
+            AppLog.app.debug { "Push ${message.type} dropped as probe session" }
+            return
+        }
         if (message.type == "clear" && message.version == 1) {
             val removed = mutableSetOf<String>()
             for (id in message.ids) {
