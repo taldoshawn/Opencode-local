@@ -128,7 +128,7 @@ class LiveDictation(
             prepareUnsupportedLocale = locale
         } catch (cancellation: CancellationException) {
             if (!currentCoroutineContext().isActive) throw cancellation
-        } catch (_: Exception) {
+        } catch (_: Throwable) {
         }
     }
 
