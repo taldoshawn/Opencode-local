@@ -56,8 +56,15 @@ jobs:
                           '            "liboct_tor.so", "libgit.so", "librg.so", "libcodex.so"}')
           assert old_expected in source
           engine.write_text(source.replace(old_expected, new_expected))
+          xml = root / "app/src/main/res/values/strings_local_warp.xml"
+          text = xml.read_text()
+          old_text = "Tor runs locally through Orbot's tor binary with GeoIP data and needs no account."
+          new_text = "Tor runs locally through the Orbot tor binary with GeoIP data and needs no account."
+          assert old_text in text
+          xml.write_text(text.replace(old_text, new_text))
           assert hashlib.sha256(manifest.read_bytes()).hexdigest() == "e197f31d473899e42cfc021bea26fc619d3c8168a950d2544cb5b7508f4a4d68"
           assert hashlib.sha256(engine.read_bytes()).hexdigest() == "84ca2a3426ccfdb771ff825726f7d2ab52c1bc86f3ef1802de33b6d84f12a8fc"
+          assert hashlib.sha256(xml.read_bytes()).hexdigest() == "0575375a003c7dc5bf484fcb89ab509055243a96ae1b29ea253188ab62399c95"
           PY
       - name: Preparar SDK Android 37.2 e Build Tools 36.0.0
         run: |
