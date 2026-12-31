@@ -1,4 +1,4 @@
-name: Vinkra 2.6.5 (15) · Duck.ai e identidade OpenCode
+name: Vinkra 2.6.5 (16) · IP fixo até erro, WARP primeiro e Duck.ai
 on:
   push:
     branches: [vinkra/apk-265]
@@ -10,10 +10,13 @@ concurrency:
   cancel-in-progress: false
 env:
   OC_VERSION_NAME: "2.6.5"
-  OC_VERSION_CODE: "15"
+  OC_VERSION_CODE: "16"
   SRC_TAG: "vinkra-src-2.6.5-v5"
   SRC_ASSET: "Vinkra-2.6.5-fontes-warp-tor-sem-proxy-v5-opencode-identity.zip"
   SRC_SHA256: "6d81c1bfa11b5849d8e6809db2493e67a34f679dd1e7c5628745aadd5b91e634"
+  OVERLAY_TAG: "vinkra-2.6.5-identity-15"
+  OVERLAY_ASSET: "vinkra-overlay-sticky-2.6.5-v16.zip"
+  OVERLAY_SHA256: "c99a377a96400b19f22313d73ddcbe6144bc7b0a8c8934c313bc092a740c6a96"
 jobs:
   build:
     runs-on: ubuntu-24.04
@@ -33,6 +36,9 @@ jobs:
           gh release download "$SRC_TAG" -p "$SRC_ASSET" -O "$RUNNER_TEMP/src.zip"
           echo "$SRC_SHA256  $RUNNER_TEMP/src.zip" | sha256sum -c -
           unzip -q "$RUNNER_TEMP/src.zip" -d "$RUNNER_TEMP/src"
+          gh release download "$OVERLAY_TAG" -p "$OVERLAY_ASSET" -O "$RUNNER_TEMP/overlay.zip"
+          echo "$OVERLAY_SHA256  $RUNNER_TEMP/overlay.zip" | sha256sum -c -
+          unzip -qo "$RUNNER_TEMP/overlay.zip" -d "$RUNNER_TEMP/src"
           test -x "$RUNNER_TEMP/src/gradlew"
           test -s "$RUNNER_TEMP/src/runtime.sha256"
           test -s "$RUNNER_TEMP/src/app/src/main/assets/standalone/plugins/vinkra-identity/index.js"
@@ -132,9 +138,9 @@ jobs:
           set -euo pipefail
           apk="$RUNNER_TEMP/Vinkra-${OC_VERSION_NAME}-${OC_VERSION_CODE}-universal.apk"
           sums="$RUNNER_TEMP/SHA256SUMS.txt"
-          tag="vinkra-2.6.5-identity-15"
+          tag="vinkra-2.6.5-identity-16"
           if ! gh release view "$tag" >/dev/null 2>&1; then
-            gh release create "$tag" --title "Vinkra 2.6.5 (15) · Duck.ai e identidade OpenCode" \
-              --notes "APK universal assinado com o certificado permanente. Inclui Duck.ai em 16 s e rotação própria de x-opencode-project/sessão no plugin vinkra-identity."
+            gh release create "$tag" --title "Vinkra 2.6.5 (16) · IP fixo até erro, WARP primeiro e Duck.ai" \
+              --notes "APK universal assinado com o certificado permanente. WARP tem prioridade com fallback Tor; a rota atual é sondada antes de qualquer rotação e mantida enquanto funcionar, inclusive em chats novos. Inclui Duck.ai e rotação de identidade OpenCode."
           fi
           gh release upload "$tag" "$apk" "$sums" --clobber
