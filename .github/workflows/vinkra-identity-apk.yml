@@ -1,4 +1,4 @@
-name: Vinkra 2.6.5 (17) · IP fixo até erro, WARP primeiro e Duck.ai corrigido
+name: Vinkra 2.6.5 (18) · WARP sem sondas e Duck.ai estável
 on:
   push:
     branches: [vinkra/apk-265]
@@ -10,13 +10,13 @@ concurrency:
   cancel-in-progress: false
 env:
   OC_VERSION_NAME: "2.6.5"
-  OC_VERSION_CODE: "17"
+  OC_VERSION_CODE: "18"
   SRC_TAG: "vinkra-src-2.6.5-v5"
   SRC_ASSET: "Vinkra-2.6.5-fontes-warp-tor-sem-proxy-v5-opencode-identity.zip"
   SRC_SHA256: "6d81c1bfa11b5849d8e6809db2493e67a34f679dd1e7c5628745aadd5b91e634"
   OVERLAY_TAG: "vinkra-2.6.5-identity-15"
-  OVERLAY_ASSET: "vinkra-overlay-duck-2.6.5-v17.zip"
-  OVERLAY_SHA256: "61cf80b72181764963d093610bf8a490d73db35f26868eb07d07ddddc3ad9f09"
+  OVERLAY_ASSET: "vinkra-overlay-duck-2.6.5-v18.zip"
+  OVERLAY_SHA256: "6d20a49d482e50840d319ced67625da060b61755d0676162e0305d2292b07dae"
 jobs:
   build:
     runs-on: ubuntu-24.04
@@ -138,9 +138,9 @@ jobs:
           set -euo pipefail
           apk="$RUNNER_TEMP/Vinkra-${OC_VERSION_NAME}-${OC_VERSION_CODE}-universal.apk"
           sums="$RUNNER_TEMP/SHA256SUMS.txt"
-          tag="vinkra-2.6.5-identity-17"
+          tag="vinkra-2.6.5-identity-18"
           if ! gh release view "$tag" >/dev/null 2>&1; then
-            gh release create "$tag" --title "Vinkra 2.6.5 (17) · IP fixo até erro, WARP primeiro e Duck.ai corrigido" \
-              --notes "APK universal assinado com o certificado permanente. WARP tem prioridade com fallback Tor; a rota atual é sondada antes de qualquer rotação e mantida enquanto funcionar, inclusive em chats novos. Inclui Duck.ai com o menu Ferramentas acionado por eventos reais de ponteiro e rotação de identidade OpenCode."
+            gh release create "$tag" --title "Vinkra 2.6.5 (18) · WARP sem sondas e Duck.ai estável" \
+              --notes "APK universal assinado com o certificado permanente. O watcher de limite do modelo agora só roda uma rotação por falha e não gasta mais mensagens grátis com sondas paralelas; a própria retentativa decide se a nova rota funciona. O Duck.ai ganhou retentativa para mudança transitória de página após rotação de rota."
           fi
           gh release upload "$tag" "$apk" "$sums" --clobber
