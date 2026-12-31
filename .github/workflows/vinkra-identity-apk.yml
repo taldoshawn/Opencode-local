@@ -1,0 +1,110 @@
+name: Vinkra 2.6.5 (15) · Duck.ai e identidade OpenCode
+on:
+  push:
+    branches: [vinkra/apk-265]
+    paths: ['.github/workflows/vinkra-identity-apk.yml']
+permissions:
+  contents: write
+concurrency:
+  group: vinkra-identity-apk-265
+  cancel-in-progress: false
+env:
+  OC_VERSION_NAME: "2.6.5"
+  OC_VERSION_CODE: "15"
+  SRC_TAG: "vinkra-src-2.6.5-v5"
+  SRC_ASSET: "Vinkra-2.6.5-fontes-warp-tor-sem-proxy-v5-opencode-identity.zip"
+  SRC_SHA256: "6d81c1bfa11b5849d8e6809db2493e67a34f679dd1e7c5628745aadd5b91e634"
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 95
+    steps:
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Baixar e conferir os fontes Vinkra v5
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/src"
+          gh release download "$SRC_TAG" -p "$SRC_ASSET" -O "$RUNNER_TEMP/src.zip"
+          echo "$SRC_SHA256  $RUNNER_TEMP/src.zip" | sha256sum -c -
+          unzip -q "$RUNNER_TEMP/src.zip" -d "$RUNNER_TEMP/src"
+          test -x "$RUNNER_TEMP/src/gradlew"
+          test -s "$RUNNER_TEMP/src/runtime.sha256"
+          test -s "$RUNNER_TEMP/src/app/src/main/assets/standalone/plugins/vinkra-identity/index.js"
+      - name: Preparar SDK Android 37.2 e Build Tools 36.0.0
+        run: |
+          set -euo pipefail
+          sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$sdkmanager" --licenses >/dev/null || true
+          "$sdkmanager" 'platforms;android-37.2' 'build-tools;36.0.0' </dev/null
+          test -s "$ANDROID_HOME/platforms/android-37.2/package.xml"
+          test -x "$ANDROID_HOME/build-tools/36.0.0/apksigner"
+      - name: Compilar APK universal release
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/src"
+          python3 compilar.py --versao "$OC_VERSION_NAME" --codigo "$OC_VERSION_CODE"
+          apk=app/build/outputs/apk/release/app-release-unsigned.apk
+          test -s "$apk"
+          install -m 600 "$apk" "$RUNNER_TEMP/vinkra-unsigned.apk"
+      - name: Assinar com o certificado permanente
+        env:
+          OC_P12: ${{ secrets.OC_RELEASE_P12_BASE64 }}
+          OC_PASSWORD: ${{ secrets.OC_RELEASE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          : "${OC_P12:?Keystore ausente}" "${OC_PASSWORD:?Senha ausente}"
+          expected=222ff9815d18bede2b6fd41c954b5f7d32b2adce57919c257d6a0b0bcf2abb20
+          key="$RUNNER_TEMP/release.p12"
+          printf '%s' "$OC_P12" | base64 --decode > "$key"
+          unset OC_P12
+          actual=$(keytool -exportcert -storetype PKCS12 -keystore "$key" -alias opencode -storepass:env OC_PASSWORD | sha256sum | cut -d' ' -f1)
+          [[ "$actual" == "$expected" ]] || { echo "Certificado incorreto"; exit 1; }
+          tools="$ANDROID_HOME/build-tools/36.0.0"
+          out="$RUNNER_TEMP/Vinkra-${OC_VERSION_NAME}-${OC_VERSION_CODE}-universal.apk"
+          "$tools/apksigner" sign --ks "$key" --ks-type PKCS12 --ks-key-alias opencode \
+            --ks-pass env:OC_PASSWORD --v1-signing-enabled false --v2-signing-enabled true \
+            --v3-signing-enabled true --v4-signing-enabled false --out "$out" "$RUNNER_TEMP/vinkra-unsigned.apk"
+          rm -f "$key"
+      - name: Verificar APK assinado
+        run: |
+          set -euo pipefail
+          export PATH="$ANDROID_HOME/build-tools/36.0.0:$PATH"
+          apk="$RUNNER_TEMP/Vinkra-${OC_VERSION_NAME}-${OC_VERSION_CODE}-universal.apk"
+          apksigner verify --verbose --print-certs "$apk" > "$RUNNER_TEMP/verify.txt"
+          grep -Fx "Signer #1 certificate SHA-256 digest: 222ff9815d18bede2b6fd41c954b5f7d32b2adce57919c257d6a0b0bcf2abb20" "$RUNNER_TEMP/verify.txt"
+          zipalign -c -P 16 4 "$apk"
+          report=$(aapt2 dump badging "$apk")
+          grep -F "package: name='ai.vinkra.app' versionCode='${OC_VERSION_CODE}' versionName='${OC_VERSION_NAME}'" <<<"$report"
+          grep -F "launchable-activity:" <<<"$report"
+          grep -E "^native-code:" <<<"$report" || true
+          (cd "$RUNNER_TEMP" && sha256sum "$(basename "$apk")" | tee SHA256SUMS.txt)
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Vinkra-${{ env.OC_VERSION_NAME }}-${{ env.OC_VERSION_CODE }}-universal-assinado
+          path: |
+            ${{ runner.temp }}/Vinkra-${{ env.OC_VERSION_NAME }}-${{ env.OC_VERSION_CODE }}-universal.apk
+            ${{ runner.temp }}/SHA256SUMS.txt
+          retention-days: 14
+          if-no-files-found: error
+          compression-level: 0
+      - name: Publicar release assinada
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          apk="$RUNNER_TEMP/Vinkra-${OC_VERSION_NAME}-${OC_VERSION_CODE}-universal.apk"
+          sums="$RUNNER_TEMP/SHA256SUMS.txt"
+          tag="vinkra-2.6.5-identity-15"
+          if ! gh release view "$tag" >/dev/null 2>&1; then
+            gh release create "$tag" --title "Vinkra 2.6.5 (15) · Duck.ai e identidade OpenCode" \
+              --notes "APK universal assinado com o certificado permanente. Inclui Duck.ai em 16 s e rotação própria de x-opencode-project/sessão no plugin vinkra-identity."
+          fi
+          gh release upload "$tag" "$apk" "$sums" --clobber
