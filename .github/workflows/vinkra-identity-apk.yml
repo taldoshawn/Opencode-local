@@ -11,9 +11,9 @@ concurrency:
 env:
   OC_VERSION_NAME: "2.6.5"
   OC_VERSION_CODE: "15"
-  SRC_TAG: "vinkra-src-2.6.5-v5"
-  SRC_ASSET: "Vinkra-2.6.5-fontes-warp-tor-sem-proxy-v5-opencode-identity.zip"
-  SRC_SHA256: "6d81c1bfa11b5849d8e6809db2493e67a34f679dd1e7c5628745aadd5b91e634"
+  SRC_TAG: "vinkra-src-2.6.5-v6"
+  SRC_ASSET: "Vinkra-2.6.5-fontes-warp-tor-sem-proxy-v6-opencode-identity.zip"
+  SRC_SHA256: "b8501910f1b700713c32df75908d3176000fd948d735a5656b2324ac5b05334f"
 jobs:
   build:
     runs-on: ubuntu-24.04
