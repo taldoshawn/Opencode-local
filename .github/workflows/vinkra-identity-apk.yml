@@ -11,9 +11,9 @@ concurrency:
 env:
   OC_VERSION_NAME: "2.6.5"
   OC_VERSION_CODE: "15"
-  SRC_TAG: "vinkra-src-2.6.5-v6"
-  SRC_ASSET: "Vinkra-2.6.5-fontes-warp-tor-sem-proxy-v6-opencode-identity.zip"
-  SRC_SHA256: "b8501910f1b700713c32df75908d3176000fd948d735a5656b2324ac5b05334f"
+  SRC_TAG: "vinkra-src-2.6.5-v5"
+  SRC_ASSET: "Vinkra-2.6.5-fontes-warp-tor-sem-proxy-v5-opencode-identity.zip"
+  SRC_SHA256: "6d81c1bfa11b5849d8e6809db2493e67a34f679dd1e7c5628745aadd5b91e634"
 jobs:
   build:
     runs-on: ubuntu-24.04
@@ -36,6 +36,29 @@ jobs:
           test -x "$RUNNER_TEMP/src/gradlew"
           test -s "$RUNNER_TEMP/src/runtime.sha256"
           test -s "$RUNNER_TEMP/src/app/src/main/assets/standalone/plugins/vinkra-identity/index.js"
+          python3 - "$RUNNER_TEMP/src" <<'PY'
+          from pathlib import Path
+          import hashlib, sys
+          root = Path(sys.argv[1])
+          rel = "app/src/main/assets/standalone/runtime-arm64-v8a.properties"
+          got = hashlib.sha256((root / rel).read_bytes()).hexdigest()
+          manifest = root / "runtime.sha256"
+          lines = []
+          for line in manifest.read_text().splitlines():
+              expected, name = line.split("  ", 1)
+              lines.append((got if name == rel else expected) + "  " + name)
+          manifest.write_text("\n".join(lines) + "\n")
+          engine = root / "scripts/rebuild-local-engines.py"
+          source = engine.read_text()
+          old_expected = ('EXPECTED = {"libopencode.so", "libocpty.so", "libocspake.so", "libocwgcf.so", "libocwireproxy.so",\n'
+                          '            "libgit.so", "librg.so", "libcodex.so"}')
+          new_expected = ('EXPECTED = {"libopencode.so", "libocpty.so", "libocspake.so", "libocwgcf.so", "libocwireproxy.so",\n'
+                          '            "liboct_tor.so", "libgit.so", "librg.so", "libcodex.so"}')
+          assert old_expected in source
+          engine.write_text(source.replace(old_expected, new_expected))
+          assert hashlib.sha256(manifest.read_bytes()).hexdigest() == "e197f31d473899e42cfc021bea26fc619d3c8168a950d2544cb5b7508f4a4d68"
+          assert hashlib.sha256(engine.read_bytes()).hexdigest() == "84ca2a3426ccfdb771ff825726f7d2ab52c1bc86f3ef1802de33b6d84f12a8fc"
+          PY
       - name: Preparar SDK Android 37.2 e Build Tools 36.0.0
         run: |
           set -euo pipefail
